@@ -292,6 +292,9 @@ lfmm2 <- function(input,
       predictor.sd = vapply(seq_len(ncol(X)), function(j) stats::sd(X[, j]), numeric(1)))
   names(fit.info$predictor.sd) <- colnames(X)
 
+# Moments describe the exact prepared design; the fitting path below is unchanged.
+  env.moments <- .lfmm2_env_moments(X)
+
 # centering  
   Xs <- scale(X, scale = FALSE)
   Ys <- scale(Y, scale = FALSE)
@@ -357,6 +360,7 @@ lfmm2 <- function(input,
     attr(obj, "env.spec") <- prepared$spec
     attr(obj, "fit.info") <- fit.info
     attr(obj, "gea.metric") <- list(version = 1L, Cb = Cb)
+    attr(obj, "env.moments") <- env.moments
 
 ## LEA 
     return(obj)
