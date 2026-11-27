@@ -688,7 +688,7 @@ adaptive.space <- function(object, env = NULL,
 }
 
 print.adaptive.space <- function(x, ...) {
-    cat("Adaptive space: Phase 1 spectral analysis\n")
+    cat("Adaptive space: spectral analysis\n")
     for (key in c("genomic.pca", "gea")) {
         s <- x[[key]]
         if (s$status == "not_requested") next
@@ -699,7 +699,7 @@ print.adaptive.space <- function(x, ...) {
             format(s$spectral.effective.rank), "\n", sep = "")
     }
     if (!x$reference$available) cat("Fitting reference unavailable: ", x$reference$reason, "\n", sep = "")
-    cat("Projections are not implemented in Phase 1.\nSpectral concentration does not estimate latent adaptive traits or establish adaptation.\n")
+    cat("Projections and genomic offsets are available via predict().\nSpectral concentration does not estimate latent adaptive traits or establish adaptation.\n")
     invisible(x)
 }
 summary.adaptive.space <- function(object, ...) {

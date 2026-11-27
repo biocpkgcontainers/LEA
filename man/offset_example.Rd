@@ -8,7 +8,8 @@ individuals genotyped at 510 SNPs, a matrix with 4 correlated environmental vari
 }
 \value{
 \item{geno}{
-A genotypic matrix that contains haploid genotypes for 200 individuals at 510 SNPs (lfmm format).
+A matrix for 200 individuals at 510 SNPs (lfmm format).
+Diploid genotypes coded as 0, 1, or 2 copies of the reference allele.
 }
 \item{env}{
 A matrix with 4 correlated environmental variables measured for 200 genotyped individuals.

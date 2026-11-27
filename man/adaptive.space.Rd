@@ -5,10 +5,11 @@
 \alias{print.summary.adaptive.space}
 \title{Spectral Analysis of Fitted Environmental Genomic Effects}
 \description{
-Phase 1 analysis of the uncentered second moment of LFMM2 environmental
+Spectral analysis of the uncentered second moment of LFMM2 environmental
 coefficients and its transformation by the fitting-environment covariance.
 The default describes PCA of the fitted environmental genomic component.
-No prediction or projection method is implemented.
+Use \code{\link{predict.adaptive.space}} to project environments or calculate
+genomic offsets from the resulting reference object.
 }
 \usage{
 adaptive.space(object, env = NULL,
@@ -29,12 +30,15 @@ explicit positional matrix and produce a warning. Data identity remains the
 user's responsibility.}
 \item{metric}{\code{"genomic.pca"} (default) decomposes Cbz;
 \code{"gea"} decomposes Cb; \code{"both"} requests both for comparison.}
-\item{threshold}{Finite scalar in (0,1], the spectral concentration threshold.}
+\item{threshold}{Finite scalar in (0,1], used only for the descriptive
+\code{axes.threshold} count. It never selects, discards or renormalizes axes in
+\code{predict}. It provides no relative-error bound for future offsets.}
 \item{tol}{NULL, or a list with exactly \code{psd}, \code{rank}, \code{support},
 \code{projection}. Entries are finite relative tolerances in (0,1); the first
 three must be at least machine epsilon. Defaults for those three are 100 times
-machine epsilon times d. The future projection tolerance defaults to the square
-root of machine epsilon; Phase 1 does not use it to calculate projections.}
+machine epsilon times d. The projection tolerance defaults to the square root
+of machine epsilon and controls the geometric outside-support diagnostic in
+\code{predict}; the constructor does not calculate projections.}
 \item{x}{An adaptive-space result or its summary.}
 \item{...}{Additional arguments for the display/summary generic, currently unused.}
 }
@@ -59,17 +63,38 @@ supplied consistently; their raw parameters cannot be inferred from moments.
 
 The nonzero eigenvalues of Cbz equal those of \eqn{\operatorname{cov}(X_c B^T)/L}.
 This concerns the fitted environmental genomic component, not the full genotype
-matrix. In a later projection phase, genetically weighted genomic PCA scores
-would equal PCA scores of that component divided by \eqn{\sqrt L}, up to signs
-and tied-subspace rotations. Unweighted environmental scores do not have that
-interpretation. This function does not calculate scores or genomic offsets.
+matrix. In exact arithmetic, genetically weighted genomic PCA scores obtained
+with \code{predict} equal PCA scores of that component divided by
+\eqn{\sqrt L}, up to signs and tied-subspace rotations, when the full
+positive environmental support is retained. If positive environmental modes
+are excluded by the support cutoff, the equivalence concerns the component
+projected onto that support instead. Unweighted environmental scores do not
+have that interpretation. This constructor does not calculate scores or offsets.
 The two spectra generally have different axes and truncated approximations.
 
-Proportions and participation ranks use all nonnegative corrected eigenvalues,
-not only values exceeding a numerical-rank threshold. The participation ratio
-\eqn{(\sum_j\lambda_j)^2/\sum_j\lambda_j^2} is calculated from normalized
-proportions. It describes spectral concentration and does not estimate a number
-of latent adaptive traits. Neither spectra nor associations establish local
+Three descriptive spectral summaries are distinct:
+\describe{
+\item{\code{rank}}{The numerical spectral rank: the number of eigenvalues above
+\code{tol$rank} times the largest eigenvalue. It depends on the numerical rank
+tolerance, not on \code{threshold}.}
+\item{\code{axes.threshold}}{The smallest number of leading axes needed to reach
+the cumulative proportion \code{threshold}, with the numerical boundary
+convention below. It is a concentration count, not a numerical rank.}
+\item{\code{spectral.effective.rank}}{The effective spectral dimension, or
+participation ratio, for a nonzero spectrum:
+\eqn{r_{\mathrm{eff}}=(\sum_j\lambda_j)^2/\sum_j\lambda_j^2}{r_eff = (sum(lambda))^2 / sum(lambda^2)}.
+It is calculated stably as \code{1/sum(proportion^2)}. This dimension is
+continuous on nonzero spectra and uses no arbitrary axis-count or eigenvalue
+cutoff. All nonnegative corrected eigenvalues enter the proportions, including
+positive modes below the numerical-rank cutoff.}
+}
+The effective dimension measures spectral concentration. It must not be
+confused with numerical rank, the threshold count or the number d of
+environmental variables. None of these summaries estimates the number of
+latent adaptive traits (theoretical K_eff), truncates the full spectrum or
+selects projection axes.
+GEA proportions describe coefficient spectral inertia, not the empirical
+variance of individuals. Neither spectra nor associations establish local
 adaptation or provide automatic significance, uncertainty or fitness loss.
 LFMM2 K is a nuisance-factor parameter, separate from these summaries.
 
@@ -101,29 +126,33 @@ is not requested.}
 \code{spectral.effective.rank}, numerical \code{rank}, \code{tolerances} and
 \code{diagnostics}. Unrequested components have \code{status="not_requested"}
 and NULL numerical payloads. Axis labels distinguish GPC from GEA.}
-\item{projection}{\code{status="not_implemented_phase_1"}, NULL score maps and
-supported spectrum, and a reference-availability flag.}
+\item{projection}{Legacy constructor record:
+\code{status="not_implemented_phase_1"}, NULL score maps and supported spectrum,
+and a reference-availability flag. This record is retained for compatibility.
+\code{predict} derives maps and a supported spectrum locally without updating
+this record. The fitting environments and their scores are not stored.}
 \item{diagnostics}{Resolved tolerances, consistency comparisons, coefficient
 and covariance corrections/scales, covariance support rank and conditioning.}
 \code{print} returns its argument invisibly. \code{summary} returns the same
 information with classes \code{summary.adaptive.space} and \code{adaptive.space}.
 Existing LFMM2 show, print, summary and association outputs are unchanged.
+The display distinguishes the constructor's spectral analysis from projections
+and genomic offsets calculated on demand by \code{predict}.
 }
-\seealso{\code{\link{lfmm2}}, \code{\link{lfmm2.test}}}
+\seealso{\code{\link{predict.adaptive.space}}, \code{\link{lfmm2}},
+\code{\link{lfmm2.test}}}
 \examples{
-# Small deterministic example; no projections or future environments.
-X <- cbind(temperature = seq(-1, 1, length.out = 20),
-           rainfall = cos(seq_len(20)))
-Y <- outer(X[, 1], seq(-0.5, 0.5, length.out = 12)) +
-     outer(sin(seq_len(20)), cos(seq_len(12)))
-fit <- lfmm2(Y, X, K = 1, effect.sizes = FALSE)
-a <- adaptive.space(fit)
-a$genomic.pca$spectral.effective.rank
-comparison <- adaptive.space(fit, metric = "both")
-summary(comparison)
-# Recover original training moments on an object predating env.moments.
-old <- fit
-attr(old, "env.moments") <- NULL
-adaptive.space(old, env = X)
+data("offset_example", package = "LEA")
+Y <- offset_example$geno
+X <- offset_example$env
+colnames(X) <- paste0("env", seq_len(ncol(X)))
+# K=2 follows the historical example; it is not an adaptive dimension.
+fit <- lfmm2(Y, X, K = 2, effect.sizes = FALSE)
+space <- adaptive.space(fit, metric = "both")
+space$genomic.pca$eigenvalues
+space$genomic.pca$proportion
+# Distinct descriptive summaries for each metric.
+space$gea[c("rank", "axes.threshold", "spectral.effective.rank")]
+space$genomic.pca[c("rank", "axes.threshold", "spectral.effective.rank")]
 }
 \keyword{multivariate}

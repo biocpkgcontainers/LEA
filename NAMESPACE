@@ -105,6 +105,8 @@ exportMethods(print)
 S3method(print, summary.lfmm2)
 
 export(adaptive.space)
+importFrom(stats, predict)
+S3method(predict, adaptive.space)
 S3method(print, adaptive.space)
 S3method(summary, adaptive.space)
 S3method(print, summary.adaptive.space)
