@@ -49,6 +49,16 @@ fitted dimensions, ordered names and sample standard deviations describe
 the actual transformed predictor columns before internal centering.
 Standard deviations are descriptive and do not change fitting.
 
+The separate version-1 \code{env.moments} attribute retains exactly
+\code{version}, \code{n}, \code{d}, \code{predictors}, \code{mean},
+\code{covariance}, \code{denominator = "n-1"},
+\code{coordinates = "fitted_design"}, and \code{source = "lfmm2_fit"}.
+Means and sample covariance describe the exact transformed fitting design,
+before centering and nuisance-factor operations, in both coefficient-retention
+modes. No alternative covariance reference is used. See \code{\link{adaptive.space}}
+for separate coefficient and genomic PCA spectral analyses. These optional
+moments do not change the fitting calculations or existing display methods.
+
 The separate \code{gea.metric} attribute is a list with \code{version = 1L}
 and \code{Cb}, a finite symmetric d-by-d numeric matrix in fitted predictor
 order, with predictor dimnames when available. For L fitted loci and the
