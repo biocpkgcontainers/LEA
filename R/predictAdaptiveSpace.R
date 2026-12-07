@@ -1,7 +1,7 @@
 # Phase 2, lot 4A: instrumented B1 controls; calibration remains pending.
 predict.adaptive.space <- function(object, newdata,
         metric = c("genomic.pca", "gea"),
-        coordinates = c("environmental", "genetic"),
+        coordinates = c("genetic", "environmental"),
         type = c("scores", "displacement"),
         reference = NULL, axes = NULL,
         offset = c("full", "support", "selected", "all"), ...) {

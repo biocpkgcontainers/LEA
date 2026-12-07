@@ -114,109 +114,122 @@ by \code{pca}:
 \code{\link{tutorial}}
 }
 \examples{
-# Create a genotype file "genotypes.lfmm"
-# with 1000 SNPs for 165 individuals.
-data("tutorial")
-write.lfmm(tutorial.R,"genotypes.lfmm")
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-main_pca-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-#################
-# Perform PCA   #
-#################
+    # Create a genotype file "genotypes.lfmm"
+    # with 1000 SNPs for 165 individuals.
+    data("tutorial", envir = environment())
+    write.lfmm(tutorial.R,"genotypes.lfmm")
 
-# run PCA
-# Available options: K (the number of PCs), 
-#                    center and scale. 
-# Creation of  genotypes.pcaProject - the pcaProject object.
-#               a directory genotypes.pca containing:
-#  genotypes.eigenvalues - eigenvalues,    
-#  genotypes.eigenvectors - eigenvectors,
-#  genotypes.sdev - standard deviations,
-#  genotypes.projections - projections,
+    #################
+    # Perform PCA   #
+    #################
 
-# Create a pcaProject object: pc.
-pc <- pca("genotypes.lfmm", scale = TRUE)
+    # run PCA
+    # Available options: K (the number of PCs),
+    #                    center and scale.
+    # Creation of  genotypes.pcaProject - the pcaProject object.
+    #               a directory genotypes.pca containing:
+    #  genotypes.eigenvalues - eigenvalues,
+    #  genotypes.eigenvectors - eigenvectors,
+    #  genotypes.sdev - standard deviations,
+    #  genotypes.projections - projections,
 
-#######################
-# Display information #
-#######################
+    # Create a pcaProject object: pc.
+    pc <- pca("genotypes.lfmm", scale = TRUE)
 
-# Display information on analysis.
-show(pc)
+    #######################
+    # Display information #
+    #######################
 
-# Summarize analysis.
-summary(pc)
+    # Display information on analysis.
+    show(pc)
 
-#####################
-# Graphical outputs #
-#####################
+    # Summarize analysis.
+    print(summary(pc))
 
-par(mfrow=c(2,2))
+    #####################
+    # Graphical outputs #
+    #####################
 
-# Plot eigenvalues.
-plot(pc, lwd=5, col="blue", cex = .7, xlab=("Factors"), ylab="Eigenvalues")
+    par(mfrow=c(2,2))
 
-# PC1-PC2 plot.
-plot(pc$projections)
-# PC3-PC4 plot.
-plot(pc$projections[,3:4])
+    # Plot eigenvalues.
+    plot(pc, lwd=5, col="blue", cex = .7, xlab=("Factors"), ylab="Eigenvalues")
 
-# Plot standard deviations.
-plot(pc$sdev)
+    # PC1-PC2 plot.
+    plot(pc$projections)
+    # PC3-PC4 plot.
+    plot(pc$projections[,3:4])
 
-#############################
-# Perform Tracy-Widom tests #
-#############################
+    # Plot standard deviations.
+    plot(pc$sdev)
 
-# Perfom Tracy-Widom tests for all eigenvalues.
-# Create file: genotypes.tracyWidom - tracy-widom test information, 
-#          in the directory genotypes.pca/.
-tw <- tracy.widom(pc)
+    #############################
+    # Perform Tracy-Widom tests #
+    #############################
 
-# Plot the percentage of variance explained by each component.
-plot(tw$percentage)
+    # Perfom Tracy-Widom tests for all eigenvalues.
+    # Create file: genotypes.tracyWidom - tracy-widom test information,
+    #          in the directory genotypes.pca/.
+    tw <- tracy.widom(pc)
 
-# Show p-values for the Tracy-Widom tests. 
-tw$pvalues
+    # Plot the percentage of variance explained by each component.
+    plot(tw$percentage)
 
-##########################
-# Manage a pca project   #
-##########################
+    # Show p-values for the Tracy-Widom tests.
+    print(tw$pvalues)
 
-# All the project files for a given input matrix are 
-# automatically saved into a pca project directory.
-# The name of the pcaProject file is the same name as 
-# the name of the input file with a .pcaProject extension 
-# ("genotypes.pcaProject").
-# The name of the pcaProject directory is the same name as
-# the name of the input file with .pca extension ("genotypes.pca/")
-# There is only one pca Project for each input file including all the runs.
+    ##########################
+    # Manage a pca project   #
+    ##########################
 
-# An pcaProject can be load in a different session.
-project = load.pcaProject("genotypes.pcaProject") 
+    # All the project files for a given input matrix are
+    # automatically saved into a pca project directory.
+    # The name of the pcaProject file is the same name as
+    # the name of the input file with a .pcaProject extension
+    # ("genotypes.pcaProject").
+    # The name of the pcaProject directory is the same name as
+    # the name of the input file with .pca extension ("genotypes.pca/")
+    # There is only one pca Project for each input file including all the runs.
 
-# An pcaProject can be exported to be imported in another directory
-# or in another computer
-export.pcaProject("genotypes.pcaProject")
+    # An pcaProject can be load in a different session.
+    project = load.pcaProject("genotypes.pcaProject")
+
+    # An pcaProject can be exported to be imported in another directory
+    # or in another computer
+    export.pcaProject("genotypes.pcaProject")
 
 #ifndef windows
-dir.create("test", showWarnings = TRUE)
-#import
-newProject = import.pcaProject("genotypes_pcaProject.zip", "test")
-# remove
-remove.pcaProject("test/genotypes.pcaProject")
+    dir.create("test", showWarnings = TRUE)
+    #import
+    newProject = import.pcaProject("genotypes_pcaProject.zip", "test")
+    # remove
+    remove.pcaProject("test/genotypes.pcaProject")
 #endif
 
 #ifdef windows
-# remove
-remove.pcaProject("genotypes.pcaProject")
+    # remove
+    remove.pcaProject("genotypes.pcaProject")
 
-#import
-newProject = import.pcaProject("genotypes_pcaProject.zip")
+    #import
+    newProject = import.pcaProject("genotypes_pcaProject.zip")
 #endif
 
-# A pcaProject can be erased.
-# Caution: All the files associated with the project will be removed.
-remove.pcaProject("genotypes.pcaProject")
+    # A pcaProject can be erased.
+    # Caution: All the files associated with the project will be removed.
+    remove.pcaProject("genotypes.pcaProject")
+    invisible(NULL)
+})()
 }
 
 

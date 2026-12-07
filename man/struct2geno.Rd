@@ -33,25 +33,38 @@ NULL. Output files in the 'geno' and the 'lfmm' format record individual genotyp
 \code{\link{snmf}}
 }
 \examples{
-### Example of conversion from a STRUCTURE format ###
-### Artificial data with 10 diploid individuals and 10 STR markers 
-### FORMAT = 1
-### Input file: 'dat.str'
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-struct2geno-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-dat.str  <- matrix(sample(c(101:105,-9), 
-                  200, prob = c(rep(1,5), 0.1),
-                  replace = TRUE), 
-                  nrow = 10, ncol = 20)
-write.table(dat.str, 
-            file = "dat.str", 
-            col.names = FALSE, 
-            row.names = FALSE, 
-            quote = FALSE)
+    ### Example of conversion from a STRUCTURE format ###
+    ### Artificial data with 10 diploid individuals and 10 STR markers
+    ### FORMAT = 1
+    ### Input file: 'dat.str'
 
-### Conversion 
-struct2geno("dat.str", ploidy = 2, FORMAT = 1)
+    dat.str  <- matrix(sample(c(101:105,-9),
+                      200, prob = c(rep(1,5), 0.1),
+                      replace = TRUE),
+                      nrow = 10, ncol = 20)
+    write.table(dat.str,
+                file = "dat.str",
+                col.names = FALSE,
+                row.names = FALSE,
+                quote = FALSE)
 
-### snmf run and barplot
-s  <- snmf("dat.str.geno", K = 2, project = "new")
-barchart(s, K = 2, run = 1, xlab = "Individuals")
+    ### Conversion
+    struct2geno("dat.str", ploidy = 2, FORMAT = 1)
+
+    ### snmf run and barplot
+    s  <- snmf("dat.str.geno", K = 2, project = "new")
+    barchart(s, K = 2, run = 1, xlab = "Individuals")
+    invisible(NULL)
+})()
 }

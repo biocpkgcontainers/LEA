@@ -38,26 +38,39 @@ K ancestral populations.
 \code{\link{cross.entropy}}
 }
 \examples{
-### Example of analyses using snmf ###
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-G-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# creation of a genotype file: genotypes.geno.
-# The data contain 400 SNPs for 50 individuals.
-data("tutorial")
-write.geno(tutorial.R, "genotypes.geno")
+    ### Example of analyses using snmf ###
 
-################
-# running snmf #
-################
+    # creation of a genotype file: genotypes.geno.
+    # The data contain 400 SNPs for 50 individuals.
+    data("tutorial", envir = environment())
+    write.geno(tutorial.R, "genotypes.geno")
+
+    ################
+    # running snmf #
+    ################
 
 
-# Two runs for K = 1 to 5 
-project.snmf = snmf("genotypes.geno", 
-                K = 3, 
-                repetitions = 2, 
-                project = "new")
+    # Two runs for K = 1 to 5
+    project.snmf = snmf("genotypes.geno",
+                    K = 3,
+                    repetitions = 2,
+                    project = "new")
 
-# get the ancestral genotype frequency matrix, G, for the 2nd run for K = 3. 
-freq = G(project.snmf, K = 3, run = 2)
+    # get the ancestral genotype frequency matrix, G, for the 2nd run for K = 3.
+    freq = G(project.snmf, K = 3, run = 2)
+    invisible(NULL)
+})()
 }
 
 

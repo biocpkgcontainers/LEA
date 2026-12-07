@@ -43,37 +43,51 @@ A matrix containing a vector of z-scores for the chosen runs per column.
 \code{\link{lfmm.data}}
 }
 \examples{
-### Example of analyses using lfmm ###
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-zscores-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-data("tutorial")
-# creation of the genotype file, genotypes.lfmm.
-# It contains 400 SNPs for 50 individuals.
-write.lfmm(tutorial.R, "genotypes.lfmm")
-# creation of the environment file, gradient.env.
-# It contains 1 environmental variable for 40 individuals.
-write.env(tutorial.C, "gradients.env")
+    # For new analyses, use lfmm2() and lfmm2.test().
+    ### Example of analyses using lfmm ###
 
-################
-# runs of lfmm #
-################
+    data("tutorial", envir = environment())
+    # creation of the genotype file, genotypes.lfmm.
+    # It contains 400 SNPs for 50 individuals.
+    write.lfmm(tutorial.R, "genotypes.lfmm")
+    # creation of the environment file, gradient.env.
+    # It contains 1 environmental variable for 50 individuals.
+    write.env(tutorial.C, "gradients.env")
 
-# main options, K: the number of latent factors, 
-# CPU: the number of CPUs.
+    ################
+    # runs of lfmm #
+    ################
 
-# Toy runs with K = 3 and 2 repetitions.
-# around 15 seconds per run.
-project = NULL
-project = lfmm("genotypes.lfmm", "gradients.env", K = 3, repetitions = 2,
-    iterations = 6000, burnin = 3000, project = "new")
+    # main options, K: the number of latent factors,
+    # CPU: the number of CPUs.
 
-# get the z-scores for all runs for K = 3
-z = z.scores(project, K = 3)
+    # Toy runs with K = 3 and 2 repetitions.
+    # Short illustrative runs; no convergence or inferential reliability is claimed.
+    project = NULL
+    project = lfmm("genotypes.lfmm", "gradients.env", K = 3, repetitions = 2,
+        iterations = 6000, burnin = 3000, project = "new")
 
-# get the z-scores for the 2nd run for K = 3
-z = z.scores(project, K = 3, run = 2)
+    # get the z-scores for all runs for K = 3
+    z = z.scores(project, K = 3)
 
-# remove
-remove.lfmmProject("genotypes_gradients.lfmmProject")
+    # get the z-scores for the 2nd run for K = 3
+    z = z.scores(project, K = 3, run = 2)
+
+    # remove
+    remove.lfmmProject("genotypes_gradients.lfmmProject")
+    invisible(NULL)
+})()
 }
 
 

@@ -46,33 +46,46 @@ vcf2geno(input.file, output.file = NULL, force = TRUE)
 \code{\link{geno2lfmm}}
 }
 \examples{
-# Creation of a file called "example.vcf"
-# with 4 SNPs for 3 individuals.
-data("example_vcf")
-write.table(example_vcf,"example.vcf",col.names =
-    c("#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO",
-    "FORMAT", "SAMPLE0", "SAMPLE1", "SAMPLE2"),
-    row.names = FALSE, quote = FALSE)
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-vcf2geno-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# Conversion    from the vcf format ("example.vcf") 
-#               to the geno format ("example.geno").
-# By default,   the name of the output file is the same name
-#               as the input file with a .geno extension.
-# Create files: "example.geno",
-#               "example.vcfsnp" - SNP informations,
-#               "example.removed" - removed lines. 
-output = vcf2geno("example.vcf")
+    # Creation of a file called "example.vcf"
+    # with 4 SNPs for 3 individuals.
+    data("example_vcf", envir = environment())
+    write.table(example_vcf,"example.vcf",col.names =
+        c("#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO",
+        "FORMAT", "SAMPLE0", "SAMPLE1", "SAMPLE2"),
+        row.names = FALSE, quote = FALSE)
 
-# Conversion    from the vcf format ("example.vcf")
-#               to the geno format with the output file called "plop.geno".
-# Create files: "plop.geno",
-#               "plop.vcfsnp" - SNP informations,
-#               "plop.removed" - removed lines. 
-output = vcf2geno("example.vcf", "plop.geno")
+    # Conversion    from the vcf format ("example.vcf")
+    #               to the geno format ("example.geno").
+    # By default,   the name of the output file is the same name
+    #               as the input file with a .geno extension.
+    # Create files: "example.geno",
+    #               "example.vcfsnp" - SNP informations,
+    #               "example.removed" - removed lines.
+    output = vcf2geno("example.vcf")
 
-# As force = false and the file "example.geno" already exists,
-# nothing happens.
-output = vcf2geno("example.vcf", force = FALSE)
+    # Conversion    from the vcf format ("example.vcf")
+    #               to the geno format with the output file called "plop.geno".
+    # Create files: "plop.geno",
+    #               "plop.vcfsnp" - SNP informations,
+    #               "plop.removed" - removed lines.
+    output = vcf2geno("example.vcf", "plop.geno")
+
+    # As force = false and the file "example.geno" already exists,
+    # nothing happens.
+    output = vcf2geno("example.vcf", force = FALSE)
+    invisible(NULL)
+})()
 }
 
 

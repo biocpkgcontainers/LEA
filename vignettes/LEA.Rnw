@@ -4,16 +4,31 @@
 \documentclass[11pt,a4paper,oneside]{article}
 
 \usepackage{natbib}
+\usepackage{graphicx}
+\usepackage{float}
 
 \begin{document}
 
-<<include=FALSE>>=
+<<include=FALSE, cache=FALSE>>=
 library(knitr)
+library(LEA)
+
 opts_chunk$set(
-concordance=TRUE,
-cache=TRUE
+  concordance = TRUE,
+  cache = FALSE,
+  error = FALSE
 )
+
+options(width = 65)
+
+# Keep historical file-based analyses in a separate directory.
+root.before <- opts_knit$get("root.dir")
+if (!dir.exists("LEA_analyses"))
+  dir.create("LEA_analyses")
+opts_knit$set(root.dir = normalizePath("LEA_analyses",
+                                      mustWork = TRUE))
 @
+
 
 
 \title{{\tt LEA}: An {\tt R} Package for Landscape and Ecological Association Studies}
@@ -28,23 +43,45 @@ TIMC-IMAG UMR 5525, Grenoble, 38042, France.
 \section{Overview}
 
 {\tt LEA} is an {\tt R} package dedicated to population genomics, landscape genomics and genotype-environment association tests \citep{Frichot_2015, Gain_2021}.  
-{\tt LEA} can run analyses of population structure and genome-wide tests for local adaptation. Italso performs imputation of missing genotypes. 
-The package contains statistical methods for estimating ancestry coefficients from large genotypic matrices and for evaluating the number of ancestral populations ({\tt snmf}). 
-It performs statistical tests for identifying genetic polymorphisms that exhibit association with environmental gradients or phenotypic traits using latent factor mixed models ({\tt lfmm2}). 
-In addition, {\tt LEA} computes values of genetic offset statistics based on current and new environments ({\tt genetic.gap}). 
-{\tt LEA} is mainly based on optimized statistical procedure that can scale with the dimensions of large data sets.
+{\tt LEA} can run analyses of population structure and genome-wide tests for local adaptation. It also performs imputation of missing genotypes. 
+The package contains statistical methods for estimating ancestry coefficients from large genotypic matrices and for evaluating the number of ancestral populations ({\tt snmf()}). 
+It performs statistical tests for identifying genetic polymorphisms that exhibit association with environmental gradients or phenotypic traits using latent factor mixed models ({\tt lfmm2()}). 
+Based on genotype--environment associations, {\tt LEA} provides spectral
+methods for characterizing the main dimensions of environmentally associated
+genetic variation and representing individuals or populations in an adaptive
+genomic space using \texttt{adaptive.space()}. The package also provides
+methods for predicting the genetic consequences of environmental change using
+\texttt{genetic.offset()}, including a spectral analysis of genomic offsets.
+{\tt LEA} is mainly based on optimized statistical procedures that can scale with the dimensions of large data sets.
         
 
 
 
+\section*{Installation}
+
+LEA is distributed through Bioconductor. To install it in an interactive
+R session, use:
+
+<<lea-installation, eval=FALSE, cache=FALSE>>=
+if (!requireNamespace("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+
+BiocManager::install("LEA")
+@
+
 \section{Introduction} 
-The goal of this tutorial is to give an overview of the main functionalities of the {\tt R} package {\tt LEA}. It will show the main steps of analysis, including 1) analysing population structure and preparing a genotypic matrix for genomewide association studies, 2) fitting latent factor mixed models to the data and extracting regions of interest, 3) computing genomic offset statistics.    
+The goal of this tutorial is to give an overview of the main functionalities of the {\tt R} package {\tt LEA}. It will show the main steps of analysis, including 1) analysing population structure and preparing a genotypic matrix for genome-wide association studies, 2) fitting latent factor mixed models to the data and identifying genomic regions of interest, 3) characterizing the adaptive genomic space based on genotype--environment associations, and 4) computing genomic offset statistics.    
 
 As some functions may take a few hours to analyse very large data sets, output files are written into text files that can be read by {\tt LEA} after each batch of runs (called a 'project'). We advise creating working directories containing genotypic data and covariables when starting {\tt LEA}. Note that two files with the same names but a different extension are assumed to contain the same data in distinct formats.
 
-<<results='hide'>>=
+The following commands are intended for an interactive R session.
+When compiling this vignette, the analysis directory is configured
+by the document's initialization code.
+
+<<eval=FALSE>>=
 # creation of a directory for LEA analyses
-dir.create("LEA_analyses")
+if (!dir.exists("LEA_analyses"))
+  dir.create("LEA_analyses")
 # set the created directory as the working directory
 setwd("LEA_analyses")
 @
@@ -67,7 +104,7 @@ write.geno(tutorial.R, "genotypes.geno")
 write.env(tutorial.C, "gradients.env")
 @
 
-Note that the {\tt LEA} package is to be able to handle very large genotype matrices. Genomic data are processed using fast C codes wrapped into the {\tt R} code. Most {\tt LEA} functions use character strings containing paths to input files as arguments.
+Note that the {\tt LEA} package is designed to handle very large genotype matrices. Genomic data are processed using fast C codes wrapped into the {\tt R} code. Many {\tt LEA} functions use character strings containing paths to input files as arguments. Functions such as {\tt lfmm2()} also accept data directly as R matrices.
 
 \subsection{Input files}
 The {\tt R} package {\tt LEA} can handle several input file formats for genotypic matrices. More specifically, the package uses the {\tt lfmm} and {\tt geno} formats, and provides functions to convert from other formats such as {\tt ped}, {\tt vcf}, and {\tt ancestrymap} formats. The program VCFTOOLS can be very useful in providing one of those formats. The {\tt ped} format is the closest to an {\tt lfmm} matrix.
@@ -84,14 +121,14 @@ The {\tt LEA} package can handle missing data in population structure analyses. 
 
 \section{Analysis of population structure and imputation of missing data}
 
-The {\tt R} package {\tt LEA} implements two classical approaches for the estimation of population genetic structure: principal component analysis ({\tt pca}) and admixture analysis using sparse nonnegative matrix factorization ({\tt snmf}) \citep{Frichot_2014, Patterson_2006, Pritchard_2000a}. The algorithms programmed in {\tt LEA} are improved versions of admixture analysis, that are able to process large genotypic matrices efficiently.
+The {\tt R} package {\tt LEA} implements two classical approaches for the estimation of population genetic structure: principal component analysis ({\tt pca()}) and admixture analysis using sparse nonnegative matrix factorization ({\tt snmf()}) \citep{Frichot_2014, Patterson_2006, Pritchard_2000a}. The algorithms programmed in {\tt LEA} are improved versions of admixture analysis, that are able to process large genotypic matrices efficiently.
 
 \subsection{Principal Component Analysis}
 
 The {\tt LEA} function {\tt pca()} computes the scores of a PCA for a genotypic matrix, and returns a screeplot for the eigenvalues of the sample covariance matrix. Using the function {\tt pca()}, an object of class {\tt pcaProject} is created. This object contains a path to the files storing eigenvectors, eigenvalues and projections. 
 
 <<results='hide'>>=
-# run of pca
+# Run pca()
 # Available options, K (the number of PCs), 
 #                    center and scale. 
 # Create files: genotypes.eigenvalues - eigenvalues,        
@@ -103,21 +140,22 @@ pc = pca("genotypes.lfmm", scale = TRUE)
 tw = tracy.widom(pc)
 @
 \noindent
-The number of "significant" components can be evaluated using a graphical method based on the screeplot (Figure 1). According to Cattell's rule, the elbow in the screeplot indicates that there are around $K = 4$ major components in the data. This corresponds to $\approx 5$ genetic clusters. 
+The number of "significant" components can be evaluated using a graphical method based on the screeplot (Figure~\ref{fig:pca-genotypes}). According to Cattell's rule, the elbow in the screeplot suggests that around four principal components capture the main patterns of genetic structure in the data. 
 %Following  \citep{Patterson_2006}, the {\tt tracy.widom()} function computes Tracy-Widom tests for each eigenvalue as follows.
 
-\begin{figure}[h!]
+\begin{figure}[ht!]
     \centering
 <<fig.width=4, fig.height=4, echo=TRUE>>=
 # plot the percentage of variance explained by each component
 plot(tw$percentage, pch = 19, col = "darkblue", cex = .8)
 @
-\caption{Screeplot for the percentage of variance explained by each component in a PCA of the genetic data. The elbow at $K = 4$ indicates that there are 5 major genetic clusters in the data.}
+\caption{Screeplot for the percentage of variance explained by each component in a PCA of the genetic data. The elbow suggests that four principal components capture the main patterns of genetic structure.}
+\label{fig:pca-genotypes}
 \end{figure}
 
 %\newpage
 
-\subsection{Inference of individual admixture coefficients using {\tt snmf}}
+\subsection{Estimating admixture coefficients using \texttt{snmf()}}
 
 The package {\tt LEA} includes the {\tt R} function {\tt snmf()} that estimates individual admixture coefficients from the genotypic matrix \citep{Frichot_2014}. The function provides results very close to Bayesian clustering programs such as STRUCTURE \citep{Pritchard_2000a, Francois_2010}. Assuming $K$ ancestral populations, the {\tt R} function {\tt snmf()} computes least-squares estimates of ancestry proportions and ancestral allelic frequencies \citep{Frichot_2014}. 
 
@@ -131,28 +169,30 @@ project = snmf("genotypes.geno",
                K = 1:10, 
                entropy = TRUE, 
                repetitions = 10,
+               seed = 101:110,
                project = "new")
 @
 
 
-The {\tt snmf()} function computes an entropy criterion that evaluates the quality of fit of the statistical model to the data by using a cross-validation technique (Figure 2). The entropy criterion can help choosing the number of ancestral populations that best explains the genotypic data \citep{Alexander_2011, Frichot_2014}. Here we have a clear minimum at $K = 4$, suggesting 4 genetic clusters in the data. Often, the plot shows a less clear pattern, and choosing the "elbow" point can be a good approach. The number of ancestral populations is closely linked to the number of principal components of the genomic data. Both numbers can help determining the number of latent factors when correcting for confounding effects due to population structure in GEA tests with {\tt lfmm()} and with {\tt lfmm2()}. 
+The {\tt snmf()} function computes an entropy criterion that evaluates the quality of fit of the statistical model to the data by using a cross-validation technique (Figure~\ref{fig:snmf-entropy}). The entropy criterion can help choosing the number of ancestral populations that best explains the genotypic data \citep{Alexander_2011, Frichot_2014}. Here we have a clear minimum at $K = 4$, suggesting 4 genetic clusters in the data. Often, the plot shows a less clear pattern, and choosing the "elbow" point can be a good approach. The number of ancestral populations is closely linked to the number of principal components of the genomic data. Both numbers can help determining the number of latent factors when correcting for confounding effects due to population structure in GEA tests with {\tt lfmm()} and with {\tt lfmm2()}. 
 
-\begin{figure}[h!]
+\begin{figure}[ht!]
     \centering
 <<fig.width=4, fig.height=4, echo=TRUE>>=
-# plot cross-entropy criterion for all runs in the snmf project
+# Plot cross-entropy for all runs in the snmf() project
 plot(project, col = "blue", pch = 19, cex = 1.2)
 @
 \caption{Value of the cross-entropy criterion as a function
-of the number of populations in {\tt snmf}.}
+of the number of populations in {\tt snmf()}.}
+\label{fig:snmf-entropy}
 \end{figure}
 
 %
 %\newpage
 
-The next step is to display a barplot for the ancestry proportions, recorded in the $Q$-matrix. In Figure 3, the {\tt Q()} function of {\tt LEA} is called and the  $Q$-matrix output is converted into a {\tt Qmatrix} object. The conversion of the $Q$-matrix as a {\tt Qmatrix} object can be useful for running improved graphical functions from other packages such as {\tt tess3r} \citep{Caye_2016, Caye_2018}.
+The next step is to display the ancestry proportions stored in the $Q$-matrix. In Figure~\ref{fig:snmf-ancestry}, the {\tt barchart()} function of {\tt LEA} is used to display the estimated ancestry proportions for the run with the lowest cross-entropy at $K=4$. The $Q$-matrix can also be extracted using {\tt Q()} and used with other graphical tools, such as those provided by {\tt tess3r} \citep{Caye_2018}.
 
-\begin{figure}[h!]
+\begin{figure}[ht!]
     \centering
 <<fig.width=10, fig.height=4, echo=TRUE>>=
 # select the best run for K = 4 clusters
@@ -170,18 +210,19 @@ axis(1, at = 1:length(bp$order),
      cex.axis = .4)
 @
 \caption{Ancestry coefficients obtained from {\tt snmf()}.}
+\label{fig:snmf-ancestry}
 \end{figure}
 
 %%\newpage
 
-\subsection{Population differentation tests using {\tt snmf()}}
+\subsection{Population differentiation tests using {\tt snmf()}}
 
-common approaches to detecting outlier loci from a genomic background focus on extreme values of the fixation index, $F_{\rm ST}$, across loci. The {\tt snmf()} function can compute fixation indices when the population is genetically continuous, when predefining subpopulations is difficult, and in the presence of admixed individuals in the sample \citep{Martins_2016}. In the snmf approach, population differentiation statistics are computed from ancestry coefficients obtained from an {\tt snmf} object, and $p$-values are returned for all loci. Figure 4 is an example of outlier analysis with {\tt snmf()}.
+Common approaches to detecting outlier loci from a genomic background focus on extreme values of the fixation index, $F_{\rm ST}$, across loci. The {\tt snmf()} function can compute fixation indices when the population is genetically continuous, when predefining subpopulations is difficult, and in the presence of admixed individuals in the sample \citep{Martins_2016}. In the sNMF approach, population differentiation statistics are computed from ancestry coefficients obtained from an object returned by {\tt snmf()}, and $p$-values are returned for all loci. Figure~\ref{fig:snmf-differentiation} is an example of outlier analysis with {\tt snmf()}.
 
-\begin{figure}[h!]
+\begin{figure}[ht!]
     \centering
 <<fig.width=8, fig.height=6, echo=TRUE, results='hide'>>=
-# Genome scan for selection: opulation differentiation tests
+# Genome scan for selection: population differentiation tests
 p = snmf.pvalues(project, 
                  entropy = TRUE, 
                  ploidy = 2, 
@@ -192,16 +233,18 @@ hist(pvalues, col = "orange")
 plot(-log10(pvalues), pch = 19, col = "blue", cex = .5)
 @
 \caption{$P$-values for population differentiation tests with {\tt snmf()}.}
+\label{fig:snmf-differentiation}
 \end{figure}
 
 %\newpage
 
-\subsection{Missing genotype imputation using {\tt snmf}}
+\subsection{Missing genotype imputation using {\tt snmf()}}
 
 Missing genotypes are critical to genome-wide association and GEA studies. 
-Before running an association study, an important step is to replace the missing data, represented as '9' in the {\tt geno} and {\tt lfmm}) files, by imputed values. To provide an example of missing data imputation, let us start by removing 100 genotypes from the original data.The resulting matrix is saved in the file {\tt genoM.lfmm}.
+Before running an association study, an important step is to replace the missing data, represented as '9' in the {\tt geno} and {\tt lfmm} files, by imputed values. To provide an example of missing data imputation, let us start by removing 100 genotypes from the original data. The resulting matrix is saved in the file {\tt genoM.lfmm}.
 <<>>=
 # creation of a genotype matrix  with missing genotypes
+set.seed(201)
 dat = as.numeric(tutorial.R)
 dat[sample(1:length(dat), 100)] <-  9
 dat <- matrix(dat, nrow = 50, ncol = 400)
@@ -213,9 +256,9 @@ Next, the function {\tt snmf()} can be run on the data with missing genotypes as
 <<results='hide'>>=
 project.missing = snmf("genoM.lfmm", K = 4, 
         entropy = TRUE, repetitions = 10,
-        project = "new")
+        seed = 301:310, project = "new")
 @
-Imputation of missing genoypes is based on estimated ancestry coefficients and on ancestral genotype frequencies. The {\tt snmf} project data can be used to impute the missing data as follows.  
+Imputation of missing genotypes is based on estimated ancestry coefficients and on ancestral genotype frequencies. The project data returned by {\tt snmf()} can be used to impute the missing data as follows.  
 
 <<>>=
 # select the run with the lowest cross-entropy value
@@ -227,31 +270,34 @@ impute(project.missing, "genoM.lfmm",
 
 # Proportion of correct imputation results
 dat.imp = read.lfmm("genoM.lfmm_imputed.lfmm")
-mean( tutorial.R[dat == 9] == dat.imp[dat == 9] )
+imputation.accuracy <- mean(
+  tutorial.R[dat == 9] == dat.imp[dat == 9]
+)
+imputation.accuracy
 @
  
-The results are saved in an output file with the string {\tt "imputed"} in its suffix name. Since we removed genotypes from the original matrix, the accuracy of results can be evaluated.The last {\tt R} command above shows the proportion of missing genotypes that were correctly imputed by the {\tt impute()} function. 
+The results are saved in an output file with the string {\tt "imputed"} in its suffix name. Since we removed genotypes from the original matrix, the accuracy of the results can be evaluated. The last R command shows that approximately \Sexpr{round(100 * imputation.accuracy)}\% of the missing genotypes were correctly imputed by the {\tt impute()} function. 
 
 %%\newpage
 
-\section{Ecological association tests using lfmm}
+\section{Ecological association tests using {\tt lfmm()}}
 
-The {\tt R} package {\tt LEA} performs genome-wide association analysis based on latent factor mixed models using the {\tt lfmm()} and {\tt lfmm2()}  functions \citep{Frichot_2013, Caye_2019}. The two functions are based on the same statistical model, but their estimation algorithms are different. {\tt lfmm()} is Bayesian method that uses a Monte-Carlo Markov Chain algoritm, and {\tt lfmm2()} is a frequentist approach that uses least-squares estimates. {\bf For large genotype matrices (e.g. more than 1,000-10,000 genetic loci), the best is to use  {\tt lfmm2()}.} 
+The {\tt R} package {\tt LEA} performs genome-wide association analysis based on latent factor mixed models using the {\tt lfmm()} and {\tt lfmm2()}  functions \citep{Frichot_2013, Caye_2019}. The two functions are based on the same statistical model, but their estimation algorithms are different. {\tt lfmm()} is a Bayesian method that uses a Markov chain Monte Carlo algorithm, and {\tt lfmm2()} is a frequentist approach that uses least-squares estimates. {\bf For large genotype matrices (e.g. more than 1,000-10,000 genetic loci), the best is to use  {\tt lfmm2()}.} 
 
-To recall the statistical model, let $G$ denote the genotype matrix, storing allele frequencies for each individual at each locus, and let $X$ denote a set of $d$ ecological predictors (or phenotypic traits). LFMMs consider the genotype matrix entries as response variables in a latent factor regression model
+To recall the statistical model, let $Y$ denote the genotype matrix, storing genotype values for individuals or allele frequencies for populations at each locus, and let $X$ denote a set of $d$ ecological predictors (or phenotypic traits). LFMMs consider the genotype matrix entries as response variables in a latent factor regression model
 \begin{equation}
- G_{i\ell} = \mu_\ell + \beta_{\ell}^TX_{i} + U_i^TV_\ell + \epsilon_{i\ell} \, ,
+ Y_{i\ell} = \mu_\ell + b_{\ell}^\top X_{i} + U_i^\top V_\ell + \epsilon_{i\ell} \, ,
  \end{equation}
-where $\mu_\ell$ is a locus specific effect, $\beta_\ell$ is a $d$-dimensional vector of regression coefficients, $U_i$ contains $K$ latent factors, and $V_\ell$ contains their corresponding loadings ($i$ stands for an individual and $\ell$ for a locus). The residual terms, $\epsilon_{i\ell}$, are statistically independent Gaussian variables with mean zero and variance $\sigma^2$.
+where $\mu_\ell$ is a locus specific effect, $b_\ell$ is a $d$-dimensional vector of regression coefficients, $U_i$ contains $K$ latent factors, and $V_\ell$ contains their corresponding loadings ($i$ stands for an individual and $\ell$ for a locus). The residual terms, $\epsilon_{i\ell}$, are statistically independent Gaussian variables with mean zero and variance $\sigma^2$.
 
 
- In latent factor models, effect size of environmental predictors on allelic frequencies are estimated simultaneously with the $K$ unobserved latent factors that model confounding effects. In principle, the latent factors include levels of population structure due to shared demographic history or background genetic variation, but they are generally different of population structure estimates (such as principal components). After correction for confounding effects, the level of association between a particular allelic frequency and an ecological predictor  is often interpreted as a signature of natural selection at the corresponding locus.
+ In latent factor models, the effects of environmental predictors on genetic variation are estimated simultaneously with the $K$ unobserved latent factors that model confounding effects. In principle, the latent factors include levels of population structure due to shared demographic history or background genetic variation, but they are generally different from population structure estimates (such as principal components). After correction for confounding effects, the level of association between a particular allelic frequency and an ecological predictor  may be interpreted as a potential signature of natural selection at the corresponding locus.
 
 
-\paragraph{Running LFMM.}  The {\tt lfmm()} program is based on a stochastic algorithm (MCMC). See the section on {\tt lfmm2()} for an alternative method which provides exact results under simplified assumptions. We recommend using large number of cycles (e.g., {\tt -i 6000}) and the burnin period should set at least to one-half of the total number of cycles ({\tt -b 3000}). We have noticed that results are sensitive to the run-length parameter when data sets have relatively small sizes (e.g., a few hundreds of individuals, a few thousands of loci). We recommend increasing  the burnin period and the total number of cycles in this situation.
+\paragraph{Running {\tt lfmm()}.}  The {\tt lfmm()} program is based on a stochastic algorithm (MCMC). See the section on {\tt lfmm2()} for an alternative method which provides exact results under simplified assumptions. We recommend using a large number of cycles (e.g., {\tt -i 6000}) and the burn-in period should be set at least to one-half of the total number of cycles ({\tt -b 3000}). We have noticed that results are sensitive to the run-length parameter when data sets have relatively small sizes (e.g., a few hundreds of individuals, a few thousands of loci). We recommend increasing  the burnin period and the total number of cycles in this situation.
 
 
-<<results='hide'>>=
+<<results='hide', message=FALSE>>=
 # main options: 
 # K = the number of latent factors
 # Runs with K = 6 using 5 repetitions.
@@ -259,28 +305,29 @@ project = NULL
 project = lfmm("genotypes.lfmm", 
                "gradients.env", 
                 K = 6, 
-                repetitions = 5, 
+                repetitions = 5,
+                seed = 401:405,
                 project = "new")
 @
 
-\paragraph{Deciding the number of latent factors.} Deciding an appropriate value for the number of latent factors in the {\tt lfmm()} call can be based on the analysis of histograms of test significance values. Ideally, histograms should be flat, with a peak close to zero. A good hint for the number of factors is the elbow value in the PCA screeplot obtained from the genotype matrix.
+\paragraph{Deciding the number of latent factors.} Deciding an appropriate value for the number of latent factors in the {\tt lfmm()} call can be based on the analysis of histograms of test significance values. Ideally, histograms of calibrated $p$-values should be approximately uniform for null loci, with an excess of small $p$-values when genuine associations are present. A good hint for the number of factors is the elbow value in the PCA screeplot obtained from the genotype matrix.
 
 
-Since the objective is to control the false discovery rate (FDR) while keeping reasonable power to reject the null hypothesis, we recommend using several runs for each value of $K$ and to combine $p$-values (use 5 to 10 runs, see our script below).  Choosing values of $K$ for which the histograms show their correct shape warrants that the FDR can be controlled efficiently.
+Since the objective is to control the false discovery rate (FDR) while keeping reasonable power to reject the null hypothesis, we recommend using several runs for each value of $K$ and to combine $p$-values (use 5 to 10 runs, see our script below).  Histograms can help assess the calibration of the tests, but their shape alone does not guarantee control of the FDR.
 
 
 Testing all $K$ values in a large range, say from 1 to 20, is generally useless. A careful analysis of population structure and estimates of the number of ancestral populations contributing to the genetic data indicates the range of values to be explored. For example, if the {\tt snmf()} command estimates 4 ancestral populations, then running {\tt lfmm()} for $K = 3-6$ often provides good results.
 
 
-\paragraph{Combining $z$-scores obtained from multiple runs.}  We use the Fisher-Stouffer method to combine $z$-scores from multiple runs. In practice, we found that using the median $z$-scores of 5-10 runs and re-adjusting the $p$-values afterwards can increase the power of {\tt lfmm} tests. This procedure is implemented in {\tt LEA} function {\tt lfmm.pvalues()}.
+\paragraph{Combining $z$-scores obtained from multiple runs.}  We use the Fisher-Stouffer method to combine $z$-scores from multiple runs. In practice, we found that using the median $z$-scores of 5-10 runs and re-adjusting the $p$-values afterwards can increase the power of tests based on {\tt lfmm()}. This procedure is implemented in {\tt LEA} function {\tt lfmm.pvalues()}.
 
 <<>>=
 # compute adjusted p-values
 p = lfmm.pvalues(project, K = 6)
 pvalues = p$pvalues
 @
-The results displayed in Figure 5 show that the null-hypothesis is correctly calibrated. The loci exhibiting significant associations are found at the right on the Manhattan plot. 
-\begin{figure}[h!]
+The histogram in Figure~\ref{fig:lfmm-associations} is consistent with approximately calibrated null $p$-values and an excess of small $p$-values. The loci exhibiting significant associations are found at the right on the Manhattan plot. 
+\begin{figure}[ht!]
     \centering
 <<fig.width=8, fig.height=6, echo=TRUE>>=
 # GEA significance test
@@ -288,216 +335,1701 @@ par(mfrow = c(2,1))
 hist(pvalues, col = "lightblue")
 plot(-log10(pvalues), pch = 19, col = "blue", cex = .7)
 @
-\caption{$P$-values for LFMM tests. The loci showing significant associations are at the right on the Manhattan plot.}
+\caption{$P$-values for association tests using {\tt lfmm()}. The loci showing significant associations are at the right on the Manhattan plot.}
+\label{fig:lfmm-associations}
 \end{figure}
 
 %\newpage
 
-To adjust $p$-values for multiple testing issues, we use the Benjamini-Hochberg procedure \citep{Benjamini_1995}. We set the expected levels of FDR to $q = 5 \%$, $10 \%$, $15 \%$ and $20 \%$ respectively . The lists of candidate loci are given by the following script. Since we the ground truth is known for the simulated data, we can compare the expected FDR levels to their observed levels, and compute the power (TPR, true positive rate) of the test.
+To adjust $p$-values for multiple testing, we use the Benjamini--Hochberg procedure \citep{Benjamini_1995}. We consider nominal FDR levels of 5\%, 10\%, 15\% and 20\%. Since the true target loci are known in the simulated data, we can compute the realized false discovery proportion (FDP) and the true positive rate (TPR), an empirical measure of power.
 <<>>=
-for (alpha in c(.05,.1,.15,.2)) {
-    # expected FDR
-    print(paste("Expected FDR:", alpha))
-    L = length(pvalues)
- 
-    # return a list of candidates with expected FDR alpha.
-    # Benjamini-Hochberg's algorithm:
-    w = which(sort(pvalues) < alpha * (1:L) / L)
-    candidates = order(pvalues)[w]
-
-    # estimated FDR and True Positive Rate
-    Lc = length(candidates)
-    estimated.FDR = sum(candidates <= 350)/Lc
-    print(paste("Observed FDR:", 
-                round(estimated.FDR, digits = 2)))    
-    estimated.TPR = sum(candidates > 350)/50
-    print(paste("Estimated TPR:", 
-                round(estimated.TPR, digits = 2)))  
+# Adjust p-values using the BH procedure
+p.adj <- p.adjust(pvalues, method = "BH")
+fdr.levels <- c(.05, .10, .15, .20)
+lfmm.results <- data.frame(FDR = fdr.levels,
+                           FDP = NA_real_,
+                           TPR = NA_real_)
+for (i in seq_along(fdr.levels)) {
+    candidates <- which(p.adj <= fdr.levels[i])
+    # False discovery proportion and true positive rate
+    lfmm.results$FDP[i] <- sum(candidates <= 350) /
+                           max(1, length(candidates))
+    lfmm.results$TPR[i] <- sum(candidates > 350) / 50
 }
+print(lfmm.results, digits = 2, row.names = FALSE)
+@
+For example, at a nominal FDR level of 10\%, the observed proportion of false discoveries is approximately \Sexpr{round(100 * lfmm.results$FDP[2])}\%, and approximately \Sexpr{round(100 * lfmm.results$TPR[2])}\% of the target loci are detected. These values refer to this simulated data set, rather than averages over repeated simulations.
+
+
+<<lea-restore-root, include=FALSE>>=
+opts_knit$set(root.dir = root.before)
 @
 
+% LEA4_WORKFLOW_BEGIN -- extracted by documentation validation, not a second tutorial
+\section{Ecological association tests using {\tt lfmm2()}}
+\label{sec:lea4-workflow}
 
-\section{Ecological association tests using lfmm2}
+\subsection{Fitting latent factor mixed models}
 
-As an efficient alternative to the MCMC algorithm implemented in the {\tt lfmm()}, genome-wide association and GEA analysis can be performed by using the {\tt lfmm2()} command. This function allows estimating $K$ latent factors and the effect sizes corresponding to environmental variables in the same statistical model as {\tt lfmm()}. For {\tt lfmm2()}, the estimation algorithm is based on exact solutions of a least-squares minimization problem \citep{Caye_2019}. For large data sets, {\tt lfmm2()} is much faster than the MCMC version \citep{Gain_2021}. 
+As an efficient alternative to the MCMC algorithm implemented in
+\texttt{lfmm()}, the \texttt{lfmm2()} function performs genome-wide
+association and GEA analyses. It estimates environmental effect sizes
+and latent factors using the same statistical model as \texttt{lfmm()}.
+The estimation algorithm is based on an exact solution to a regularized
+least-squares minimization problem \citep{Caye_2019}. For large genomic data
+sets, \texttt{lfmm2()} is much faster than the MCMC version \citep{Gain_2021}.
 
-Using {\tt lfmm2()} decouples latent factor estimation from association tests. The decoupling allows implementing various types of tests including linear or generalized linear models, and also to test genotypes not used in the estimation procedures (e.g., unpruned genotypes).
+Population genetic structure is a major source of confounding in GEA
+studies, particularly when environmental differences coincide with patterns
+of genetic differentiation. LFMMs account for confounding effects by
+estimating environmental effect sizes and latent factors jointly. The
+estimated latent factors may therefore differ from the principal components
+of the genotype matrix.
 
+\paragraph{Choosing the number of latent factors.}
+A preliminary analysis of population genetic structure can help determine
+$K$, the number of latent factors. Useful indications are provided by the
+elbow in the PCA screeplot of the genotype matrix or by the number of
+ancestral populations estimated using \texttt{snmf()}. The analyses
+presented in Section~3 can help identify a range of values of $K$ to be
+explored in GEA studies.
 
-Let us consider an example with 200 diploid individuals genotyped at 510 SNP loci, and four ecological predictors. The principal component analysis of the genotype matrix suggests that there are two main axes of variation ($K = 2$). The latent factors are estimated as follows.
+Let us consider an example with 200 diploid individuals genotyped at 510 SNP
+loci and four environmental predictors. A principal component analysis of
+the genotype matrix suggests two main axes of genetic variation ($K=2$).
+We estimate the latent factors and environmental effect sizes as follows.
 
-<<>>=
-# load simulated data 
+\noindent\begin{minipage}{\linewidth}
+<<lea4-fit, cache=FALSE>>=
+# Load simulated data
 data("offset_example")
-# 200 diploid individuals genotyped at 510 SNP
+# 200 diploid individuals genotyped at 510 SNPs
 Y <- offset_example$geno
-# 4 environmental variables
+# Four environmental variables
 X <- offset_example$env
-
-mod.lfmm2 <- lfmm2(input = Y, env = X, K = 2)
+colnames(X) <- paste0("env", seq_len(ncol(X)))
+# Fit a latent factor mixed model
+fit <- lfmm2(Y, X, K = 2, effect.sizes = TRUE)
+fit
 @
+\end{minipage}
+\par
 
-\begin{figure}[h!]
-    \centering
-<<fig.width=8, fig.height=6, echo=TRUE>>=
-# GEA significance test
-# showing the K = 2 estimated factors 
-plot(mod.lfmm2@U, col = "grey", pch = 19, 
-     xlab = "Factor 1", 
-     ylab = "Factor 2")
+The \texttt{lfmm2()} function returns an object of class
+\texttt{lfmm2Class} containing the estimated latent factors
+(\texttt{fit@U}) and their corresponding loadings (\texttt{fit@V}).
+LEA uses S4 objects, and these matrices can be accessed using the
+\texttt{@} operator. The estimated latent factors can be visualized and
+used as correction factors in genome-wide association tests. Extracting
+them can also be useful for customized statistical analyses, for example
+to construct a covariance matrix for random effects in a linear mixed model.
+
+The estimated latent factors are displayed in Figure~\ref{fig:lea4-factors}.
+
+\begin{figure}[H]
+\centering
+<<lea4-factors, fig.width=5.5, fig.height=3.6, out.width='0.85\\linewidth', cache=FALSE, fig.show='hold'>>=
+plot(fit@U, col = "grey", pch = 19,
+     xlab = "Latent factor 1", ylab = "Latent factor 2")
 @
-\caption{Latent factors estimated in the offset example data analysis.}
+\caption{Latent factors estimated using \texttt{lfmm2()} in the analysis of the \texttt{offset\_example} data set.}
+\label{fig:lea4-factors}
 \end{figure}
 
+When \texttt{effect.sizes = TRUE}, the fitted object also contains the
+estimated regression coefficients, corresponding to the environmental effect
+sizes $b_\ell$ in the model introduced in Section~4.
 
-The {\tt lfmm2()} command generates an object of class {\tt lfmm2Class} which contains estimated factors ({\tt mod2@U}) and loadings ({\tt mod2@V}) for being included as correction factors in genome-wide association tests. Note that {\tt LEA} is using S4 objects rather than S3 objects. Getting the factors could be useful for implementing customized tests. For example, they could be used for computing a covariance matrix for random effects in a mixed linear model. The {\tt lfmm2.test()} function implements simpler tests such as linear or generalized linear model tests.  
-
-Although there are four environmental predictors, we want a single test significance value for association with environment at each locus. For this, we test the fit of the model using Fisher's tests. The test significance values are computed using the option {\tt full = TRUE}.
-
-
-\begin{figure}[h!]
-    \centering
-<<fig.width=8, fig.height=6, echo=TRUE>>=
-pv <- lfmm2.test(object = mod.lfmm2, 
-                 input = Y, 
-                 env = X, 
-                 full = TRUE)
-plot(-log10(pv$pvalues), col = "grey", cex = .5, pch = 19)
-abline(h = -log10(0.1/510), lty = 2, col = "orange")  
+<<lea4-coefficients, cache=FALSE>>=
+# Retained estimated GEA slopes
+B <- fit@B
+dim(B)
 @
-\caption{Offset example: $p$-values for LFMM2 tests.}
+
+The matrix $B$ has 510 rows corresponding to loci and four columns
+corresponding to environmental predictors. Each coefficient describes an
+association with an environmental predictor, conditional on the other
+predictors and the latent factors. Figure~\ref{fig:lea4-input-output}
+summarizes the dimensions of the input and estimated matrices.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lea-section5-figures/01-lfmm-matrices.pdf}
+\caption{Input and estimated matrices of \texttt{lfmm2()} in the
+\texttt{offset\_example} analysis. The matrix of GEA coefficients is retained
+when \texttt{effect.sizes = TRUE}.}
+\label{fig:lea4-input-output}
 \end{figure}
 
-Let us consider a second example simulated from the LFMM generative model. The simulated genotype matrix contains $n= 100$ individuals genotyped for $L = 1,000$ loci, ten of which are truly associated with an artificial environmental variable, $X$.  
+\subsection{Association tests using {\tt lfmm2.test()}}
 
-<<>>=
-# Simulate non-null effect sizes for 10 target loci 
-#individuals
-n = 100  
-#loci
-L = 1000 
-# Environmental variable
-X = as.matrix(rnorm(n)) 
-# effect sizes
-B = rep(0, L) 
-target = sample(1:L, 10) 
-B[target] = runif(10, -10, 10) 
-@
+\paragraph{Separating estimation and testing.}
+Using \texttt{lfmm2()} decouples latent factor estimation from association
+testing. Once the factors have been estimated, \texttt{lfmm2.test()} includes
+them as additional covariates in regression models. The loci used for
+estimation need not be the same as those used for testing.
 
-The latent factors, {\bf U}, contained in an $n \times 3$ matrix, are random vectors created as follows. Correlations between the factors and environmental predictor, $X$, are introduced in the simulation model.   
+For genome-wide association studies, we recommend estimating the latent
+factors from a subset of loci obtained after pruning for linkage
+disequilibrium (LD). Association tests can subsequently be performed on the
+complete set of loci retained after quality filtering. LD pruning reduces
+the influence of strongly linked genomic regions on the estimation of
+latent factors \citep{Caye_2019}. Figure~\ref{fig:lea4-test-workflow}
+illustrates this workflow.
 
-<<>>=
-# Create 3 hidden factors and their loadings
-U = t(tcrossprod(as.matrix(c(-1,0.5,1.5)), X)) + 
-    matrix(rnorm(3*n), ncol = 3)
-
-V <- matrix(rnorm(3*L), ncol = 3)
-@
-
-The genotypic matrix, {\bf Y}, is simulated according to an approximation of the LFMM generative model. This matrix has dimension $n \times L$.  
-
-<<>>=
-# Simulate a matrix containing haploid genotypes 
-Y <-  tcrossprod(as.matrix(X), B) + 
-      tcrossprod(U, V) + 
-      matrix(rnorm(n*L, sd = .5), nrow = n)
-
-Y <- matrix(as.numeric(Y > 0), ncol = L)
-@
-
-
-We fit an LFMM by using $K = 3$ latent factors. This value corresponds to the true value in the model (note that $K = 3$ could be easily recovered from a PCA screeplot). 
-
-<<>>=
-# Fitting an LFMM with K = 3 factors
-mod <- lfmm2(input = Y, env = X, K = 3)
-@
-
-To adjust $p$-values for multiple testing issues, we can use the Benjamini-Hochberg procedure as with the {\tt lfmm()} tests. The tests and a Manhattan plot can be performed as follows.
-
-\begin{figure}[h!]
-    \centering
-<<fig.width=8, fig.height=6, echo=TRUE, results='hide'>>=
-# Computing P-values and plotting their minus log10 values 
-pv <- lfmm2.test(object = mod, 
-                 input = Y, 
-                 env = X, 
-                 linear = TRUE)
-
-plot(-log10(pv$pvalues), col = "grey", cex = .6, pch = 19)
-points(target, -log10(pv$pvalues[target]), col = "red")
-@
-\caption{Manhattan plot of $\log_{10}$ $p$-values for LFMM2 tests. The loci showing real associations are circled in red.}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lea-section5-figures/02-testing-workflow.pdf}
+\caption{Workflow for association testing using \texttt{lfmm2()} and
+\texttt{lfmm2.test()}. Latent factors can be estimated from LD-pruned loci,
+and association tests performed on a larger set of loci. The same
+individuals, in the same order, and the same environmental predictors are
+used in both steps.}
+\label{fig:lea4-test-workflow}
 \end{figure}
 
+For example, the following commands illustrate the workflow, assuming that
+\texttt{Y.pruned} has already been prepared. This example is not executed.
 
-
-\section{Predictive Ecological Genomics: genetic gap}
-
-
-Genomic offset is a genome-based approach to assess the maladaptation of populations to abrupt alteration of their habitat.
-Genomic offset statistics use environmental and genomic data to predict shifts in adaptive traits without direct observations of those traits. By relying on GEA models, genomic offset statistics are based on differences in allelic frequencies for two sets of conditions in an ecological niche. 
-
-The {\tt R} package {\tt LEA} implements a geometric statistic to estimate genomic offset (genetic gap), based on the covariance matrix of effect sizes obtained from an LFMM \citep{Gain_2023}. The same function can also compute a modified version of the risk of nonadaptedness (RONA) that includes correction for confounding factors and performs a multivariate analysis of environmental effects.  
-
-The {\tt genetic.gap()} function takes as input the environmental and genomic data that are used to adjust the LFMM. It also requires a matrix of environmental predictors measured at new locations (new.env), and a matrix of predicted environmental variables for the new locations (pred.env) in the same format as the new.env ones. New locations at not necessarily new, as they could be taken as sample locations (new.env = env).
-
-Loading the offset example again, the genotype matrix is of dimension $200\times 510$, corresponding to 200 sampled individuals genotyped at 510 loci. The data contains four environmental predictors, and predicted values of (future) change. 
-
-<<>>=
-data("offset_example")
-Y <- offset_example$geno
-X <- offset_example$env
-X.pred <- offset_example$env.pred
+<<lea4-pruned-example, eval=FALSE>>=
+# Estimate factors from LD-pruned genotypes
+fit.pruned <- lfmm2(Y.pruned, X, K = 2)
+# Test all loci
+pv.all <- lfmm2.test(fit.pruned, Y, X, full = TRUE,
+                     linear = TRUE)
 @
 
-Below, we compute the geometric offset (genetic gap) at each sample locations, using all genomic loci in the genotype matrix. Note that the {\tt candidate.loci = TRUE} option allows us to use any subset of loci, in particular those  being above the significance level in the GEA analysis.  
+When different genotype matrices are used, they must contain the same
+individuals in the same order. The environmental data used in both steps
+must also be identical. Users are responsible for ensuring this consistency.
 
-<<>>=
-g.gap.scaled <- genetic.gap(input = Y, 
-                           env = X, 
-                           pred.env = X.pred,
-                           scale = TRUE,
-                           K = 2)
+\paragraph{Individual and joint association tests.}
+The \texttt{lfmm2.test()} function implements tests based on linear models
+(\texttt{linear = TRUE}) or generalized linear models
+(\texttt{linear = FALSE}, with a suitable \texttt{family}). For example,
+a binomial model requires responses in the appropriate range. Here we use
+linear regression models. With several environmental predictors, we can
+test each predictor separately, conditional on the others, or test their
+joint contribution to genetic variation. Both approaches account for the
+estimated latent factors.
+
+With \texttt{full = FALSE}, the null hypothesis for predictor $j$ at locus
+$\ell$ is $b_{\ell j}=0$. This approach is useful for investigating
+associations with specific environmental predictors.
+
+<<lea4-individual-tests, cache=FALSE>>=
+# Tests for each environmental predictor
+pv.ind <- lfmm2.test(fit, Y, X, full = FALSE,
+                     linear = TRUE, genomic.control = TRUE)
+dim(pv.ind$pvalues)
 @
 
-The ecological predictors were correlated to each other, and they contained redundant information. The analysis of the covariance matrix and the screeplot of eigenvalues showed that the dimension of the environmental space was equal to two. 
+With \texttt{full = TRUE}, an $F$-test evaluates the joint contribution
+of the predictors in a linear model. The null hypothesis is that all
+$d$ environmental coefficients at the locus are zero. The test returns
+one $p$-value per locus, but does not indicate which predictor is associated
+with that locus.
 
-
-<<>>=
-g.gap.scaled$vectors[,1:2]^2
+<<lea4-joint-tests, cache=FALSE>>=
+# Joint association tests
+pv <- lfmm2.test(fit, Y, X, full = TRUE,
+                 linear = TRUE, genomic.control = TRUE)
+length(pv$pvalues)
 @
 
+Figure~\ref{fig:lea4-test-comparison} summarizes the differences
+between individual and joint association tests.
 
-The loadings for the first two variables indicated the relative contributions of each predictor to local adaptation. Axis 1 mainly corresponded to variable 1 (51\%), and axis 2 mainly corresponded to variable 2 (64\%). The genetic gap correlated with the squared ecological distance computed from variables 1 and 2, showing that larger shifts in those variables are likely to create larger fitness loss.
-
-\begin{figure}[h!]
-    \centering
-<<fig.width=12, fig.height=6, echo=TRUE, results='hide'>>=
-par(mfrow = c(1,2))
-
-barplot(g.gap.scaled$eigenvalues,
-        col = "orange", 
-        xlab = "Axes", 
-        ylab = "Eigenvalues")
-
-Delta = X[,1:2] - X.pred[,1:2]
-squared.env.dist = rowSums(Delta^2)  
-plot(squared.env.dist, g.gap.scaled$offset,  cex = .6)
-
-@
-\caption{Left: Barplot of covariance eigenvalues showing that the dimension of environmental space is two. Right: The genetic gap correlated with squared ecological distance, showing that larger shifts  corresponded with larger offsets.}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lea-section5-figures/03-individual-joint.pdf}
+\caption{Individual and joint association tests using \texttt{lfmm2.test()}.
+Individual tests evaluate each predictor conditional on the other
+predictors, whereas joint tests evaluate their overall contribution.
+Both approaches account for the estimated latent factors. The individual
+results are arranged with predictors in rows and loci in columns.}
+\label{fig:lea4-test-comparison}
 \end{figure}
 
+In multivariate GEA studies, users may be tempted to select candidate loci
+by counting significant associations with individual predictors. However,
+the number of significant tests at a locus is not a statistically calibrated
+measure of overall association with the environment. The individual tests
+may be dependent, particularly when predictors are correlated. If the aim is
+to identify loci associated with environmental variation as a whole, we
+recommend using the joint test, followed by a multiple-testing correction
+across loci. Individual tests are more appropriate for investigating
+associations with specific predictors.
 
-<<echo=FALSE, results='hide'>>=
-# Copy of the pdf figures in the previous directory 
-# for the creation of the vignette.
-file.copy(list.files(".", pattern = ".pdf"), "..")
+\paragraph{Calibration of association tests.}
+Even after adjustment for latent factors, the distribution of test
+statistics may deviate from its expected distribution under the null
+hypothesis. The option \texttt{genomic.control = TRUE} applies a genomic
+control procedure. For individual tests, the genomic inflation factor
+(GIF) compares the median of squared test statistics across loci to the
+median of a chi-squared distribution with one degree of freedom, i.e.,
+$\lambda_j=\mathrm{median}_{\ell}(z_{\ell j}^2)/\mathrm{median}(\chi_1^2)$.
+Values above one indicate inflation, whereas values below one indicate deflation.
+The squared statistics are divided by this factor before computing
+calibrated $p$-values. A separate GIF is estimated for each environmental
+predictor. For the joint test, a single GIF is estimated from the
+$F$-statistics.
+
+<<lea4-gif, cache=FALSE>>=
+# GIF for individual and joint tests
+round(pv.ind$gif, 3)
+round(pv$gif, 3)
 @
+
+The distribution of calibrated $p$-values provides useful information
+about the calibration of the tests. When most loci are not associated
+with the predictors, an approximately uniform distribution with an excess
+of small $p$-values is expected if genuine associations are present. Such
+an appearance alone does not establish that the confounding effects have
+been removed or that the FDR is controlled.
+
+Figure~\ref{fig:lea4-association} shows the distribution of calibrated
+$p$-values and the results of the joint association tests.
+
+\begin{figure}[H]
+\centering
+<<lea4-association, fig.width=5.5, fig.height=5.5, out.width='0.85\\linewidth', cache=FALSE, fig.show='hold'>>=
+old.par <- par(mfrow = c(2, 1), mar = c(4, 4, 1, 1))
+hist(pv$pvalues, breaks = 20, col = "lightblue",
+     xlab = "p-values", main = "")
+plot(-log10(pv$pvalues), col = "grey", pch = 19, cex = .5,
+     xlab = "Locus", ylab = "-log10(p-value)")
+abline(h = -log10(.1 / ncol(Y)), lty = 2, col = "orange")
+par(old.par)
+@
+\caption{Distribution of $p$-values (top) and joint association tests (bottom) for four environmental variables in the \texttt{offset\_example} data set. The dashed line indicates a Bonferroni threshold at the 10\% level.}
+\label{fig:lea4-association}
+\end{figure}
+
+\paragraph{Selecting candidate loci.}
+As in Section~4, $p$-values can be adjusted for multiple testing using the
+Benjamini--Hochberg procedure. Here we select candidate loci at a nominal
+FDR level of 10\%.
+
+<<lea4-candidates, cache=FALSE>>=
+p.adj <- p.adjust(pv$pvalues, method = "BH")
+candidates <- which(p.adj <= .10)
+length(candidates)
+@
+
+For individual tests, multiple-testing corrections can be applied within
+each predictor or across the complete set of tests, depending on the
+scientific question. Correction within each predictor is not equivalent to
+controlling the FDR across all reported associations.
+
+The selection of candidate loci for investigating signatures of natural
+selection should be distinguished from the selection of loci for predictive
+analyses. In particular, stringent significance thresholds may not be
+appropriate for genomic offset calculations, as discussed in the section on
+genomic offset (Section~7.4).
+
+\paragraph{Assessing the choice of $K$.}
+When the number of latent factors is uncertain, it can be informative to
+repeat the analysis for several values of $K$ and compare the inflation
+factors, $p$-value distributions and candidate loci. The aim is to account
+for confounding effects while retaining sufficient power to detect
+environmental associations. The GIF should not be used as the sole criterion
+for choosing $K$.
+
+\subsection{Using regression formulas}
+
+Environmental data are often available as data frames containing several
+predictors. The \texttt{lfmm2()} function accepts numeric data frames and
+provides a formula interface that facilitates the selection and transformation
+of environmental variables. This is useful when comparing alternative sets of
+predictors or investigating nonlinear associations.
+
+\paragraph{Selecting environmental predictors.}
+We convert the environmental matrix from the previous example into a data
+frame and fit an LFMM including only its first two variables.
+
+<<lea4-formula, cache=FALSE>>=
+X.df <- as.data.frame(X)
+fit.formula <- lfmm2(Y, X.df, K = 2,
+                     formula = ~ env1 + env2)
+@
+
+When no formula is specified, all columns are included in the model.
+
+\paragraph{Modelling nonlinear associations.}
+Relationships between allele frequencies and environmental variables need not
+be linear. For example, allele frequencies may be higher at intermediate
+values of an environmental variable than at either extreme. Polynomial terms
+provide a simple way to investigate such patterns
+(Figure~\ref{fig:lea4-quadratic}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lea-section5-figures/04-linear-quadratic.pdf}
+\caption{Illustrative linear and quadratic genotype--environment associations.
+Other environmental predictors and latent factors are held constant.
+The curves illustrate possible model shapes, not results from the data set.}
+\label{fig:lea4-quadratic}
+\end{figure}
+
+<<lea4-quadratic, cache=FALSE>>=
+# Include a quadratic term
+fit.quad <- lfmm2(Y, X.df, K = 2,
+                  formula = ~ env1 + I(env1^2) + env2)
+@
+
+For a given locus, the environmental component of this model is
+$b_{\ell 1}x_1+b_{\ell 2}x_1^2+b_{\ell 3}x_2$.
+The model remains linear in its coefficients but permits nonlinear
+associations with the original environmental variables.
+
+\paragraph{Association tests.}
+The formula used to fit the model is stored and automatically retrieved
+by \texttt{lfmm2.test()}. Users supply the original environmental data
+frame and do not need to specify the formula again.
+
+<<lea4-formula-tests, cache=FALSE>>=
+# Joint and individual tests for the quadratic model
+pv.quad <- lfmm2.test(fit.quad, Y, X.df, full = TRUE,
+                      linear = TRUE)
+pv.quad.ind <- lfmm2.test(fit.quad, Y, X.df, full = FALSE,
+                          linear = TRUE)
+@
+
+The joint test concerns all three coefficients in the formula. Individual
+tests concern each term conditional on the other terms. For example, a
+significant quadratic term provides evidence of a departure from a linear
+relationship within the specified model. The test of the linear term alone
+is no longer a test of the overall association with the first environmental
+variable.
+
+The formula interface supports numeric variables, positive integer powers
+(e.g., \verb|I(env1^3)|), logarithms (\verb|log(env1)|) and square roots
+(\verb|sqrt(env1)|). These transformations must be defined for the supplied
+values. The environmental data frame must contain only numeric columns, and
+the transformed predictors must be finite, nonconstant and linearly
+independent after centering. Interactions and categorical predictors are
+not currently supported. The same environmental values and individual order
+must be preserved for association testing.
+
+When transformed variables are included in a model, the GEA coefficients
+refer to the transformed predictors. This distinction is important for
+interpreting the GEA metric, projecting new environmental observations and
+computing genomic offsets.
+
+\subsection{A simulation example}
+
+Let us consider a second example based on simulated data in which the
+loci associated with an environmental variable are known. The genotype
+matrix contains 100 haploid individuals at 1,000 loci, ten of which have
+nonzero environmental effect sizes. To reproduce a common situation in
+landscape genomics, we introduce correlations between the environmental
+variable and the latent factors, generating confounding effects.
+
+We simulate an environmental variable from a standard normal distribution.
+Ten loci are randomly selected, with environmental effect sizes drawn
+uniformly between $-10$ and $10$. All remaining environmental effects are
+set to zero.
+
+<<lea4-sim-effects, cache=FALSE>>=
+set.seed(123)
+n.sim <- 100
+L.sim <- 1000
+# Environmental variable and effect sizes
+X.sim <- matrix(rnorm(n.sim), ncol = 1)
+B.sim <- rep(0, L.sim)
+target <- sample(seq_len(L.sim), 10)
+B.sim[target] <- runif(10, -10, 10)
+@
+
+We next simulate three latent factors correlated with the environmental
+variable by adding independent standard Gaussian noise to linear functions
+of that variable. Factor loadings are drawn independently from a standard
+normal distribution. Even loci with zero environmental effect sizes can
+therefore exhibit marginal associations with the environment.
+
+<<lea4-sim-factors, cache=FALSE>>=
+# Three correlated latent factors and their loadings
+U.sim <- tcrossprod(X.sim, matrix(c(-1, .5, 1.5), 3, 1)) +
+  matrix(rnorm(3 * n.sim), ncol = 3)
+V.sim <- matrix(rnorm(3 * L.sim), ncol = 3)
+@
+
+We generate continuous values according to the LFMM model of Section~4,
+with residual standard deviation 0.5. To obtain haploid genotypes, we
+apply a threshold at zero. The resulting binary data are an approximation
+to, rather than an exact realization of, the linear LFMM model.
+
+<<lea4-sim-genotypes, cache=FALSE>>=
+# Simulate continuous genetic values
+Y.sim <- tcrossprod(X.sim, matrix(B.sim, ncol = 1)) +
+  tcrossprod(U.sim, V.sim) +
+  matrix(rnorm(n.sim * L.sim, sd = .5), nrow = n.sim)
+# Convert to haploid genotypes
+Y.sim <- matrix(as.numeric(Y.sim > 0), ncol = L.sim)
+@
+
+We fit an LFMM using three latent factors, the number used to simulate the
+data. In practice, $K$ can be chosen using the analyses described in
+Section~5.1. We then perform association tests using linear models and
+genomic control.
+
+<<lea4-sim-fit, cache=FALSE>>=
+fit.sim <- lfmm2(Y.sim, X.sim, K = 3)
+pv.sim <- lfmm2.test(fit.sim, Y.sim, X.sim,
+                     full = FALSE, linear = TRUE,
+                     genomic.control = TRUE)
+@
+
+Figure~\ref{fig:lea4-sim-plot} displays the association tests, with the
+known target loci circled in red.
+
+\begin{figure}[H]
+\centering
+<<lea4-sim-plot, fig.width=5.5, fig.height=3.5, out.width='0.85\\linewidth', cache=FALSE, fig.show='hold'>>=
+p.sim <- as.vector(pv.sim$pvalues)
+plot(-log10(p.sim), col = "grey", cex = .6,
+     pch = 19, xlab = "Locus", ylab = "-log10(p-value)")
+points(target, -log10(p.sim[target]),
+       col = "red", pch = 1)
+@
+\caption{Association tests using \texttt{lfmm2.test()} for the simulated data set. The ten loci with nonzero environmental coefficients in the simulation are circled in red.}
+\label{fig:lea4-sim-plot}
+\end{figure}
+
+Since the target loci are known, we can evaluate the detection of loci
+with nonzero environmental effects. We select loci using the
+Benjamini--Hochberg procedure at a nominal FDR level of 10\%.
+
+<<lea4-sim-fdp, cache=FALSE>>=
+p.adj.sim <- p.adjust(pv.sim$pvalues, method = "BH")
+selected.sim <- which(p.adj.sim <= .10)
+TP <- sum(selected.sim %in% target)
+FP <- length(selected.sim) - TP
+FDP <- FP / max(length(selected.sim), 1)
+TPR <- TP / length(target)
+round(c(FDP = FDP, TPR = TPR), 2)
+@
+
+The FDP is the proportion of selected loci that are not target loci (zero
+when none are selected). The TPR is the proportion of target loci detected.
+These quantities describe a single realization of the simulation and may
+vary across simulated data sets; they do not establish the FDR or power
+of the method in general.
+
+\subsection{The GEA metric and its spectral decomposition}
+
+Beyond detecting loci associated with environmental variables, GEA models
+provide information on the overall relationship between genetic variation
+and environmental predictors. In polygenic adaptation, environmental
+associations may involve many loci with small effects. Examining the
+joint variation of GEA coefficients across loci, regardless of statistical
+significance, can reveal combinations of predictors particularly informative
+about patterns of local adaptation \citep{LEA4_Gain2023}. See also
+\emph{Insights from Genotype-Environment Association Models: Local Adaptation
+and Genomic Offset Metrics} (submitted manuscript; \citealp{LEA4_Insights}).
+
+\paragraph{The GEA metric.}
+Let $B$ be the $L\times d$ matrix of estimated GEA coefficients, whose
+$\ell$th row is $b_\ell^\top$. The GEA metric is defined by
+\[
+ C_b=\frac{B^\top B}{L}.
+\]
+It is a symmetric positive semidefinite $d\times d$ matrix. Its diagonal
+elements are the mean squared association coefficients across loci for each
+predictor. The off-diagonal elements are mean cross-products of coefficients
+for pairs of predictors. Positive or negative cross-products indicate that
+the predicted effects of the two predictors tend to reinforce or compensate
+one another when both predictors increase. These are associations, not
+necessarily causal effects of the environment on adaptation.
+
+Strictly speaking, $C_b$ is an uncentred second-moment matrix rather than
+a centred covariance matrix. Reversing the reference allele at an individual
+locus changes the sign of its coefficient vector but leaves its outer
+product, and hence $C_b$, unchanged.
+
+\paragraph{Biological interpretation.}
+For a change $h$ in the fitted predictor coordinates, the predicted change
+in the environmental component of genetic variation at locus $\ell$ is
+$b_\ell^\top h$. The mean squared predicted change across loci is
+\[
+ h^\top C_bh=\frac{1}{L}\sum_{\ell=1}^{L}(b_\ell^\top h)^2.
+\]
+The GEA metric describes the sensitivity of the genetic component associated
+with the environment to changes in environmental conditions. Changes of equal
+environmental magnitude may correspond to different magnitudes of predicted
+genetic change (Figure~\ref{fig:lea4-gea-geometry}). Under appropriate models
+of local adaptation, this geometry can provide information about adaptive
+trait variation and the fitness consequences of environmental change
+\citep{LEA4_Gain2023}. It does not by itself establish the amount of realized
+fitness loss.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lea-section5-figures/05-gea-geometry.pdf}
+\caption{Geometric interpretation of the GEA metric. Two environmental
+changes of equal Euclidean length may correspond to different magnitudes
+of predicted genetic change. Contours represent equal distances in the
+original environmental coordinates (left) and equal genetically weighted
+distances (right). The example is theoretical.}
+\label{fig:lea4-gea-geometry}
+\end{figure}
+
+\paragraph{Spectral decomposition.}
+The eigenvectors of $C_b$ identify orthogonal directions in environmental
+space. Each eigenvalue $\lambda_j$ measures the mean squared predicted
+genetic change for a unit displacement along the corresponding eigenvector.
+The first direction maximizes this quantity, and subsequent directions
+capture progressively smaller changes. Concentration of the eigenvalues
+suggests that a small number of directions can summarize the GEA metric.
+
+These directions depend on the units of the predictors. When predictors
+have different units, we recommend standardizing them to unit variance
+before fitting the model, so that the spectral directions are expressed in
+comparable units. In a model with transformed predictors this recommendation
+concerns the actual design columns. Refitting a regularized model after
+rescaling predictors may slightly change its predictions.
+
+Eigenvectors describe combinations of predictors. The loadings indicate
+how the predictors contribute to the orientation of an axis; squared
+loadings describe its squared Euclidean components. Although
+spectral axes can help identify informative environmental combinations, as
+illustrated by \citet{LEA4_Gain2023}, the loadings should not be interpreted
+as percentages of the causal contribution of individual variables to local
+adaptation. They depend on the predictor coordinates and may reflect
+correlated environmental variables.
+
+\paragraph{Spectral contributions and the participation ratio.}
+When the metric is nonzero, the spectral contribution of axis $j$ is
+$p_j=\lambda_j/\sum_k\lambda_k$. Cumulative contributions indicate how much
+of the spectrum is represented by successive axes. The number of axes
+accounting for at least 99\% is a descriptive quantity, not an automatic
+choice of dimension. It does not represent a percentage of the total
+variance of the genotype matrix.
+
+The participation ratio, also called the effective spectral rank, is
+\[
+ r_{\mathrm{eff}}=\frac{1}{\sum_j p_j^2}.
+\]
+It measures the effective number of directions contributing to the spectrum.
+For $r$ equal nonzero eigenvalues, it equals $r$; when a single eigenvalue
+dominates, it approaches one. Unlike numerical rank, it reflects the
+relative magnitudes of the eigenvalues without requiring a spectral cutoff
+(Figure~\ref{fig:lea4-participation}). Spectral proportions, cumulative
+threshold counts and the participation ratio are undefined for a zero
+spectrum. None of these quantities counts causal adaptive traits.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lea-section5-figures/06-participation-ratio.pdf}
+\caption{Illustrative spectra with four positive eigenvalues. All three
+matrices have rank four, but their participation ratios differ according
+to the concentration of the spectral contributions.}
+\label{fig:lea4-participation}
+\end{figure}
+
+\paragraph{Exploring the GEA metric in LEA.}
+The \texttt{summary()} method for an LFMM fit provides information about the
+spectral properties of the GEA metric. In our example the predictors have
+not been standardized to unit variance. We retain this fit for the common
+example used in the next sections.
+
+<<lea4-gea-summary, cache=FALSE>>=
+s <- summary(fit)
+s
+@
+
+The full spectrum is accessible as follows.
+
+<<lea4-gea-contributions, cache=FALSE>>=
+sp <- s$gea.spectrum
+round(sp$proportion, 3)
+# Participation ratio
+r.eff <- 1 / sum(sp$proportion^2)
+round(r.eff, 2)
+@
+
+The spectral contributions are displayed in Figure~\ref{fig:lea4-gea-plot}.
+
+\begin{figure}[H]
+\centering
+<<lea4-gea-plot, fig.width=5.5, fig.height=3.5, out.width='0.85\\linewidth', cache=FALSE, fig.show='hold'>>=
+barplot(100 * sp$proportion,
+        names.arg = seq_along(sp$proportion),
+        col = "steelblue", xlab = "Spectral axis",
+        ylab = "Contribution (%)")
+@
+\caption{Spectral contributions of the GEA metric in the common example (unstandardized predictors).}
+\label{fig:lea4-gea-plot}
+\end{figure}
+
+The first two axes account for approximately
+\Sexpr{round(100 * sum(sp$proportion[1:2]))}\% of the spectral contribution.
+The participation ratio is \Sexpr{round(r.eff, 2)}, whereas
+\Sexpr{sp$axes99} axes are required to reach 99\%. Thus most of the GEA metric
+is concentrated in two directions, although this does not imply that two
+original variables are sufficient.
+
+For large data sets, retaining all regression coefficients may require a
+substantial amount of memory. By default, \texttt{lfmm2()} does not retain
+$B$ (\texttt{effect.sizes = FALSE}), but still computes and stores the GEA
+metric. This makes it possible to explore the spectrum, construct adaptive
+spaces and compute offsets using all fitted loci. Retaining individual
+coefficients is necessary if a new subset of loci is to be selected after
+fitting. In the LD-pruning workflow of Section~5.2, the metric describes the
+loci used in \texttt{lfmm2()}, not the larger set tested subsequently by
+\texttt{lfmm2.test()}.
+
+\paragraph{From GEA to adaptive space and genomic offset.}
+The GEA metric characterizes the geometry of the relationships between
+genetic variation and environmental predictors without weighting directions
+by the distribution of environments in a subsequent analysis. Combining it
+with the covariance of reference environmental conditions identifies the
+main directions of environmentally associated genetic variation. Combining
+it with environmental displacements instead identifies the directions
+contributing most to mean genomic offset.
+
+These analyses provide different spectral descriptions, but share the same
+genetically informed geometry. For a common fit and locus set, complete
+representations give the same predicted squared genetic distance for a given
+environmental displacement, provided the predictor coordinates are compatible
+and the displacement lies in the support of the representation. Reduced
+representations may yield different approximations. The following sections
+explain how to use \texttt{adaptive.space()} and \texttt{genetic.offset()}
+for these complementary purposes.
+
+\clearpage
+
+\section{Adaptive genomic space using \texttt{adaptive.space()}}
+
+\subsection{Biological motivations}
+
+Genome scans for environmental associations are commonly used to identify
+ genetic variants that may be involved in local adaptation. However, when
+ adaptation involves many loci and several environmental variables, a
+ locus-by-locus analysis provides only a partial description of the
+ relationships between genetic variation and local environmental conditions.
+ A complementary approach consists of representing individuals or populations
+ in a multivariate space that summarizes the genetic variation associated
+ with environmental predictors. We refer to this representation as an
+ adaptive genomic space \citep{LEA4_Gain2023}; see also \emph{Insights}
+ (submitted manuscript; \citealp{LEA4_Insights}).
+
+Unlike a conventional principal component analysis (PCA) of genotype data,
+ this representation focuses on the environmental component of genetic
+ variation estimated by a GEA model. In LFMMs, estimation of this component
+ accounts for confounding effects associated with latent factors, such as
+ those arising from population genetic structure.
+
+An adaptive genomic space can help identify populations with similar or
+ contrasting predicted genetic responses to local environmental conditions,
+ reveal the main dimensions of environmentally associated genetic variation,
+ and provide a reference for projecting new environmental observations.
+ Geographically distant populations can be close in this space, and nearby
+ populations can be distant in this space (Figure~\ref{fig:lea4-geography}).
+ The term adaptive refers to the potential interpretation of these
+ associations in the context of local adaptation. The representation itself
+ does not establish that the genetic differences are adaptive or that
+ environmental predictors have causal effects on fitness.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lea-section6-figures/01-geography-adaptive.pdf}
+\caption{Geographical and adaptive genomic representations of three
+ hypothetical populations. Geographically distant populations (A and B)
+ may have similar predicted environmental genomic components, whereas
+ geographically close populations (A and C) may differ substantially in
+ this component.}
+\label{fig:lea4-geography}
+\end{figure}
+
+\subsection{Environmental and genetic variation}
+
+The spectral decomposition of the GEA metric introduced in Section~5.5
+ identifies environmental directions associated with large predicted genetic
+ changes. However, these directions need not correspond to those along which
+ predicted genetic variation is greatest across the species' range. For
+ example, a variable may be strongly associated with allele frequency
+ variation but exhibit little variation across sampling locations. Conversely,
+ a variable with moderate GEA coefficients may contribute substantially to
+ environmentally associated genetic variation if its values vary widely across
+ the landscape (Figure~\ref{fig:lea4-spectral-weighting}).
+
+To characterize environmentally associated genetic variation among sampled
+ individuals or populations, we therefore combine the GEA metric with the
+ covariance matrix $\Sigma_x$ of the environmental predictors used to fit
+ the model. The resulting matrix is
+\[
+ C_{b,x}=\Sigma_x^{1/2}C_b\Sigma_x^{1/2}.
+\]
+Its nonzero eigenvalues are those of the covariance matrix of the fitted
+ environmental genomic component $X_cB^\top$, divided by the number of loci
+ $L$, where $X_c$ denotes the centred fitting predictors. Unlike the GEA
+ spectrum, which describes genetic sensitivity to unit environmental
+ displacements, this spectrum describes the distribution of predicted
+ environmentally associated genomic variation across the reference observations.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lea-section6-figures/02-spectral-weighting.pdf}
+\caption{Illustrative example with two independent environmental predictors.
+ The GEA metric is diagonal, with entries proportional to 0.8 and 0.2.
+ The environmental variances are 0.05 and 0.8. The corresponding diagonal
+ entries of the adaptive metric are proportional to 0.04 and 0.16, giving
+ spectral contributions of 20\% and 80\%, respectively. The bars are ordered
+ by predictor, not by decreasing eigenvalue. In general, the spectral axes
+ may also change orientation.}
+\label{fig:lea4-spectral-weighting}
+\end{figure}
+
+\paragraph{Relationship with RDA.}
+The construction of the adaptive genomic space is related to redundancy
+ analysis (RDA), which also describes genetic variation associated with
+ environmental predictors. However, an important distinction should be made
+ between our approach and partial RDA conditioned on population structure.
+ In partial RDA, the fitted constrained ordination uses environmental
+ predictors residualized with respect to the conditioning variables. In our
+ approach, latent factors are used to account for confounding effects when
+ estimating GEA coefficients, but the adaptive genomic space is constructed
+ from non-residualized environmental predictors.
+
+This distinction is particularly relevant for predictive applications. When
+ investigating the consequences of local environmental changes, such as an
+ increase in temperature at a sampling location, we wish to describe changes
+ in actual environmental conditions rather than changes in their residual
+ components after conditioning on population structure. By separating the
+ estimation of GEA coefficients from the construction of the adaptive genomic
+ space, our approach provides a common framework for describing environmentally
+ associated genetic variation and predicting the genetic consequences of
+ environmental change. Partial RDA can also be used to predict local changes
+ while holding the conditioning variables (e.g., population structure scores)
+ unchanged between the current and future conditions at each sampling site.
+ These variables may differ between sites. The distinction here concerns
+ the geometry of the reference representation, not the possibility of
+ making predictions.
+
+\subsection{Constructing an adaptive space}
+
+We return to the simulated data set introduced in Section~5, consisting of
+ 200 diploid individuals genotyped at 510 SNPs and four environmental
+ predictors. In this simulation, natural selection acts on two unobserved
+ quantitative traits that are strongly associated with the first two
+ environmental variables (\texttt{env1} and \texttt{env2}). For populations
+ initially close to their local optima, the loss of log-relative fitness
+ following an instantaneous environmental change is expected to be
+ approximately proportional to the squared Euclidean displacement in these
+ two variables. Although four environmental predictors are available for the
+ GEA analysis, we therefore expect environmentally associated genomic
+ variation to be largely represented in a low-dimensional space.
+
+The \texttt{adaptive.space()} function constructs a reference space from a
+ fitted LFMM using its estimated GEA metric and the covariance of the fitting
+ environmental predictors. There is no need to supply the original genotype
+ or environmental data again when this information is retained in the fit.
+
+<<lea6-space, cache=FALSE>>=
+space <- adaptive.space(fit, metric = "both")
+@
+
+The default metric, \texttt{"genomic.pca"}, describes the adaptive genomic
+ space. Set \texttt{metric = "gea"} for the GEA metric or
+ \texttt{metric = "both"} for both spectra.
+
+\textbf{Note.} The name \texttt{genomic.pca} is a shorthand for the spectral
+ analysis of environmentally associated genomic variation described in
+ Section~6.2. It does not refer to a conventional PCA of genotype data.
+ Instead, it corresponds to a PCA of the environmental genomic component
+ predicted by the fitted GEA model (with normalization by the number of loci).
+
+We compare the spectral contributions of the two metrics in
+ Figure~\ref{fig:lea4-reference-spectra}. Their axes generally describe
+ different combinations of predictors.
+
+<<lea6-contributions, cache=FALSE>>=
+contrib <- cbind(GEA = space$gea$proportion,
+                 Adaptive = space$genomic.pca$proportion)
+round(100 * contrib, 2)
+@
+
+<<lea6-spectra, eval=FALSE, cache=FALSE>>=
+oldpar <- par(mfrow = c(1, 2), mar = c(4, 4, 2.5, 1))
+lim <- c(0, 1.12 * max(100 * contrib))
+for (j in 1:2) {
+  barplot(100 * contrib[, j], ylim = lim,
+          names.arg = seq_len(nrow(contrib)),
+          main = c("GEA metric", "Adaptive genomic space")[j],
+          cex.main = .9,
+          col = c("steelblue", "seagreen")[j],
+          xlab = "Spectral axis", ylab = "Contribution (%)")
+}
+par(oldpar)
+@
+
+\begin{figure}[H]
+\centering
+<<lea6-spectra-render, eval=TRUE, ref.label="lea6-spectra", echo=FALSE, fig.width=6.5, fig.height=3.0, out.width='\\linewidth', cache=FALSE, fig.show='hold'>>=
+@
+\caption{Spectral contributions of the GEA metric (left) and the adaptive
+ genomic space (right) in the common example. The axes are ordered separately
+ for each spectrum.}
+\label{fig:lea4-reference-spectra}
+\end{figure}
+
+The participation ratio introduced in Section~5.5 is returned directly by
+ \texttt{adaptive.space()}. We compare it with the cumulative spectral
+ contribution of the first two axes.
+
+\noindent\begin{minipage}{\linewidth}
+<<lea6-dimension, cache=FALSE>>=
+gpc <- space$genomic.pca
+round(rbind(
+  GEA = c(first.two = sum(contrib[1:2, 1]),
+          effective = space$gea$spectral.effective.rank,
+          axes99 = space$gea$axes.threshold),
+  Adaptive = c(first.two = sum(contrib[1:2, 2]),
+          effective = gpc$spectral.effective.rank,
+          axes99 = gpc$axes.threshold)), 3)
+@
+\end{minipage}
+\par
+
+Both participation ratios are close to two, indicating that the relationships
+ between genetic variation and environmental predictors can be summarized
+ predominantly along two dimensions. This result is consistent with the
+ biological scenario used to simulate the data. However, the effective
+ spectral dimension should not be interpreted as an estimate of the number
+ of adaptive traits. Neither should it be confused with the number $K$ of
+ latent factors used to account for confounding in the LFMM.
+
+The \texttt{threshold} argument specifies a cumulative spectral contribution
+ for descriptive purposes. It does not remove axes or determine the number
+ of dimensions used for subsequent predictions. A two-dimensional
+ representation captures most of the predicted environmentally associated
+ genomic variation in our example, although the 99\% threshold requires
+ more axes. Retaining all dimensions may be preferable when predicting
+ genetic changes under new environmental conditions.
+
+\subsection{Visualizing adaptive spaces}
+
+\paragraph{Obtaining coordinates.}
+The \texttt{adaptive.space()} function defines a reference space from a
+ fitted GEA model. To visualize individuals or populations in this space,
+ we use \texttt{predict()}, supplying their environmental observations.
+ Two types of coordinates are available. Environmental coordinates describe
+ positions along the selected environmental axes, whereas genetic coordinates
+ incorporate the magnitude of the GEA effects. In the following examples,
+ we use genetic coordinates to represent predicted environmentally associated
+ genomic variation. The default is \texttt{coordinates = "genetic"}.
+
+<<lea6-scores, cache=FALSE>>=
+# Project reference environments using the GEA metric
+p.gea <- predict(space, X, metric = "gea",
+                 coordinates = "genetic")
+G.gea <- p.gea$scores
+
+# Project reference environments into the adaptive space
+p.adapt <- predict(space, X, metric = "genomic.pca",
+                   coordinates = "genetic")
+G.adapt <- p.adapt$scores
+@
+
+We retain all available coordinates, although most figures display only
+ the first two axes.
+
+\paragraph{Comparing multivariate representations.}
+To explore genetic and environmental variation in the simulated data set,
+ we compare four representations of the same 200 individuals: PCA of the
+ observed genotype matrix $Y$, PCA of the environmental predictor matrix
+ $X$, the genetically weighted GEA representation (GEA metric), and the
+ adaptive genomic representation (genomic PCA metric). The last two sets
+ of coordinates, \texttt{G.gea} and \texttt{G.adapt}, were obtained above
+ using \texttt{predict()}. The following code computes the coordinates of
+ the first two representations by conventional PCA.
+
+<<lea6-conventional-pca, cache=FALSE>>=
+# Compute PCA scores for observed genotypes
+pc.geno <- prcomp(Y, scale. = FALSE)
+# Compute PCA scores for environmental predictors
+pc.env <- prcomp(X, scale. = FALSE)
+@
+
+The four representations in Figure~\ref{fig:lea4-four-spaces} address
+ different biological questions. PCA of observed genotypes describes the
+ main patterns of genetic differentiation among individuals, irrespective
+ of their relationships with environmental conditions. Environmental PCA
+ identifies the major dimensions of environmental variability across sampling
+ locations, irrespective of their genetic consequences. The genetically
+ weighted GEA representation emphasizes environmental directions along which
+ genetic composition is predicted to be most sensitive to environmental
+ changes. Finally, the adaptive genomic representation combines information
+ on GEA effect sizes and observed environmental variability to identify the
+ main patterns of environmentally associated genetic differentiation across
+ the species' sampled range. Comparing these representations can therefore
+ help distinguish overall genetic structure, environmental heterogeneity,
+ and patterns of genetic variation potentially associated with local
+ adaptation. We recommend reporting the last two representations alongside
+ Manhattan plots in GEA studies, with particular emphasis on the adaptive
+ genomic space.
+
+The following code plots the first two coordinates of each representation;
+ it does not fit new GEA models or recompute the projections.
+
+<<lea6-four-spaces, eval=FALSE, cache=FALSE>>=
+oldpar <- par(mfrow = c(2, 2), mar = c(4, 4, 2.5, 1),
+              cex.main = .85)
+# A and B: conventional PCA scores
+plot(pc.geno$x[, 1:2], asp = 1, pch = 19, cex = .7,
+     main = "A. PCA of genotypes", col = "grey50")
+plot(pc.env$x[, 1:2], asp = 1, pch = 19, cex = .7,
+     main = "B. Environmental PCA", col = "grey50")
+
+# C and D: previously projected genetic coordinates
+lim <- range(G.gea[, 1:2], G.adapt[, 1:2])
+plot(G.gea[, 1:2], asp = 1, pch = 19, cex = .7,
+     xlim = lim, ylim = lim, col = "steelblue",
+     xlab = "GEA1", ylab = "GEA2", main = "C. GEA space")
+plot(G.adapt[, 1:2], asp = 1, pch = 19, cex = .7,
+     xlim = lim, ylim = lim, col = "seagreen",
+     xlab = "GPC1", ylab = "GPC2",
+     main = "D. Adaptive genomic space")
+par(oldpar)
+@
+
+\begin{figure}[H]
+\centering
+<<lea6-four-spaces-render, eval=TRUE, ref.label="lea6-four-spaces", echo=FALSE, fig.width=6.7, fig.height=6.0, out.width='\\linewidth', cache=FALSE, fig.show='hold'>>=
+@
+\caption{Four representations of the same 200 individuals: PCA of observed
+ genotypes (A), PCA of environmental predictors (B), genetically weighted
+ GEA coordinates (C, GEA metric), and adaptive genomic coordinates
+ (D, genomic PCA metric). The conventional PCAs use centred but
+ unstandardized data. Panels C and D use common limits and equal axis
+ scaling. Panel D is particularly informative in a GEA study because it
+ summarizes environmentally associated genomic variation across the
+ reference observations. Its rationale is related to RDA, but unlike partial
+ RDA conditioned on population structure, it uses non-residualized
+ environmental predictors (see Section~6.2).}
+\label{fig:lea4-four-spaces}
+\end{figure}
+
+\paragraph{Environmental associations in the adaptive genomic space.}
+To explore the relationships between environmental variables and adaptive
+ genomic coordinates, we colour individuals according to the values of each
+ environmental variable (Figure~\ref{fig:lea4-environment-colours}). All
+ four panels display the same adaptive genomic coordinates; only the
+ colours of individuals change. These representations provide a simple way
+ to explore environmental factors associated with the main dimensions of
+ predicted genomic variation. In particular, we can examine whether the
+ first two environmental variables reveal the structure expected from the
+ simulation.
+
+<<lea6-env-colours, eval=FALSE, cache=FALSE>>=
+# Use a common colour palette, with one scale per variable
+pal <- hcl.colors(100, "Viridis")
+oldpar <- par(no.readonly = TRUE)
+layout(matrix(1:8, nrow = 2, byrow = TRUE),
+       widths = c(4.4, 1.5, 4.4, 1.5))
+for (j in seq_len(ncol(X))) {
+  z <- X[, j]
+  br <- seq(min(z), max(z), length.out = 101)
+  cols <- pal[cut(z, breaks = br, include.lowest = TRUE,
+                  labels = FALSE)]
+  par(mar = c(4, 4, 2.5, .5))
+  plot(G.adapt[, 1:2], asp = 1, pch = 19, cex = .75,
+       col = cols, xlab = "GPC1", ylab = "GPC2",
+       main = paste0(LETTERS[j], ". ", colnames(X)[j]))
+  # Continuous colour key in the original predictor units
+  par(mar = c(4, .2, 2.5, 2.8))
+  plot.new()
+  plot.window(xlim = c(0, 1), ylim = range(z),
+              xaxs = "i", yaxs = "i")
+  rect(0, br[-101], 1, br[-1], col = pal, border = NA)
+  ticks <- pretty(range(z), n = 4)
+  ticks <- ticks[ticks >= min(z) & ticks <= max(z)]
+  axis(4, at = ticks, las = 1, cex.axis = .7)
+  box()
+}
+layout(1)
+par(oldpar)
+@
+
+\begin{figure}[H]
+\centering
+<<lea6-env-colours-render, eval=TRUE, ref.label="lea6-env-colours", echo=FALSE, fig.width=7, fig.height=6.1, out.width='\\linewidth', cache=FALSE, fig.show='hold'>>=
+@
+\caption{Adaptive genomic representation of 200 individuals coloured
+ according to each of the four environmental variables. The positions of
+ individuals are identical across panels. Colour scales indicate the values
+ of the corresponding predictors in their original units.}
+\label{fig:lea4-environment-colours}
+\end{figure}
+
+\paragraph{Interpreting axes using correlations.}
+Correlations between environmental variables and adaptive genomic
+ coordinates provide a useful description of the environmental associations
+ of the spectral axes. They can be visualized using a correlation circle,
+ as in conventional PCA (Figure~\ref{fig:lea4-correlation-circles}).
+
+\noindent\begin{minipage}{\linewidth}
+<<lea6-correlations, cache=FALSE>>=
+# Correlate predictors with previously computed coordinates
+R.env <- cor(X, pc.env$x[, 1:2])
+R.adapt <- cor(X, G.adapt[, 1:2])
+round(R.env, 2)
+round(R.adapt, 2)
+@
+\end{minipage}
+\par
+
+<<lea6-correlation-circles, eval=FALSE, cache=FALSE>>=
+# Correlation circles with matching variable colours
+var.cols <- c("steelblue", "seagreen", "darkorange3",
+              "purple4")
+cor.circle <- function(R, main, xlab, ylab) {
+  plot(0, 0, type = "n", asp = 1,
+       xlim = c(-1.1, 1.1), ylim = c(-1.1, 1.1),
+       main = main, xlab = xlab, ylab = ylab)
+  theta <- seq(0, 2 * pi, length.out = 200)
+  lines(cos(theta), sin(theta), col = "grey50")
+  abline(h = 0, v = 0, lty = 3, col = "grey70")
+  arrows(0, 0, R[, 1], R[, 2], length = .08,
+         col = var.cols, lwd = 2)
+}
+oldpar <- par(no.readonly = TRUE)
+layout(matrix(c(1, 2, 3, 3), 2, byrow = TRUE),
+       heights = c(5, .65))
+par(mar = c(4, 4, 2.5, .5), cex.main = .85)
+cor.circle(R.env, "A. Environmental PCA", "PC1", "PC2")
+cor.circle(R.adapt, "B. Adaptive genomic space",
+           "GPC1", "GPC2")
+par(mar = rep(0, 4))
+plot.new()
+legend("center", legend = colnames(X), col = var.cols,
+       lwd = 2, bty = "n", horiz = TRUE, cex = .9)
+layout(1)
+par(oldpar)
+@
+
+\begin{figure}[H]
+\centering
+<<lea6-correlation-circles-render, eval=TRUE, ref.label="lea6-correlation-circles", echo=FALSE, fig.width=6.7, fig.height=3.6, out.width='\\linewidth', cache=FALSE, fig.show='hold'>>=
+@
+\caption{Correlations between environmental predictors and the first two
+ environmental PCA axes (A) or adaptive genomic axes (B). Colours identify
+ the same variables in both panels.}
+\label{fig:lea4-correlation-circles}
+\end{figure}
+
+Variables associated with the same axis may reflect similar patterns of
+ environmental and genetic variation across sampled populations. The squared
+ length of an arrow measures how well the corresponding variable is
+ represented by the two axes, which are uncorrelated in each of these two
+ PCAs. Strong correlations should not be interpreted as evidence that these
+ variables are causal drivers of local adaptation. GEA coordinates are not
+ generally uncorrelated across reference observations, so we do not use a
+ conventional correlation circle for them.
+
+\subsection{Projecting new environmental observations}
+
+\paragraph{Predicting genomic coordinates under new conditions.}
+An important feature of the adaptive genomic space is that it provides a
+ reference for projecting new environmental observations. These observations
+ may correspond to unsampled geographical locations, populations for which
+ genomic data are unavailable, or future environmental conditions under
+ climate change scenarios. New observations are projected using the GEA
+ metric, environmental centring and spectral axes established from the
+ reference data. Neither the LFMM nor the adaptive genomic space needs to
+ be fitted again. The GEA model must, however, remain relevant under the
+ new conditions.
+
+<<lea6-future, cache=FALSE>>=
+# Load paired future environments
+future <- offset_example$env.pred
+colnames(future) <- colnames(X)
+# Project future environments into the same adaptive space
+p.future <- predict(space, future, metric = "genomic.pca",
+                    coordinates = "genetic")
+G.future <- p.future$scores
+@
+
+In this example, future conditions are generated by random environmental
+ displacements. Figure~\ref{fig:lea4-current-future} represents current and
+ future conditions in the same adaptive genomic space. The direction of each arrow describes
+ the direction of predicted genetic change, and its length reflects the
+ magnitude represented in two dimensions. These arrows should not be
+ interpreted as realized evolutionary trajectories. They represent
+ differences between genetic compositions predicted under current and future
+ conditions.
+
+<<lea6-current-future, eval=FALSE, cache=FALSE>>=
+oldpar <- par(mar = c(4, 4, 1, 1))
+lim.x <- range(G.adapt[, 1], G.future[, 1])
+lim.y <- range(G.adapt[, 2], G.future[, 2])
+plot(G.adapt[, 1:2], asp = 1, pch = 19, cex = .7,
+     xlim = lim.x, ylim = lim.y,
+     col = adjustcolor("steelblue", .65),
+     xlab = "GPC1", ylab = "GPC2")
+points(G.future[, 1:2], pch = 19, cex = .7,
+       col = adjustcolor("chocolate", .65))
+# Show a subset of paired displacements
+idx <- seq(1, nrow(X), by = 10)
+arrows(G.adapt[idx, 1], G.adapt[idx, 2],
+       G.future[idx, 1], G.future[idx, 2],
+       length = .07, col = "grey35")
+legend("topright", c("Current", "Future"),
+       col = c("steelblue", "chocolate"), pch = 19, bty = "n")
+par(oldpar)
+@
+
+\begin{figure}[H]
+\centering
+<<lea6-current-future-render, eval=TRUE, ref.label="lea6-current-future", echo=FALSE, fig.width=6.7, fig.height=4.5, out.width='\\linewidth', cache=FALSE, fig.show='hold'>>=
+@
+\caption{Projection of current and future environmental conditions into the
+ same adaptive genomic space. Future conditions in this simulated example
+ are obtained from random environmental displacements. Arrows connect the
+ paired current and future conditions for a subset of 20 individuals and
+ represent the corresponding predicted genetically weighted displacements.}
+\label{fig:lea4-current-future}
+\end{figure}
+
+\subsection{Transforming environmental predictors}
+
+Environmental data are frequently transformed before fitting GEA models,
+ for example by standardization, logarithmic transformations or PCA. When
+ such transformations are performed before fitting an LFMM, it is the user's
+ responsibility to apply them consistently to new environmental observations.
+ Predictions from an adaptive genomic space and genomic offset calculations
+ require environmental predictors expressed in the same coordinate system as
+ those used to fit the original GEA model. Transformations whose parameters
+ are estimated from reference data must not be independently fitted to new
+ environmental data.
+
+\paragraph{Standardization.}
+When predictors are standardized before model fitting, new observations
+ must be standardized using the means and standard deviations of the fitting
+ data, rather than their own means and standard deviations.
+
+<<lea6-external-scaling, cache=FALSE>>=
+X.scaled <- scale(X)
+future.scaled <- scale(
+  future,
+  center = attr(X.scaled, "scaled:center"),
+  scale = attr(X.scaled, "scaled:scale"))
+@
+
+\paragraph{Nonlinear transformations.}
+When nonlinear transformations are used, displacements must be calculated
+ after transforming both current and future conditions. For a quadratic
+ transformation, the displacement is $(x^*)^2-x^2$, not $(x^*-x)^2$.
+
+\paragraph{Environmental PCA.}
+When environmental principal components are used as predictors, new
+ observations must be projected onto the principal component axes of the
+ reference PCA. Performing a separate PCA on future environmental data
+ would generally produce an incompatible coordinate system
+ (Figure~\ref{fig:lea4-preprocessing-pca}). For example, the following code
+ prepares two common principal-component predictors for model fitting and
+ subsequent prediction. It does not modify the common LFMM fit used in
+ this vignette.
+
+<<lea6-external-pca, cache=FALSE>>=
+pc.pre <- prcomp(X, scale. = TRUE)
+Z <- pc.pre$x[, 1:2, drop = FALSE]
+Z.future <- predict(pc.pre, newdata = future)
+Z.future <- Z.future[, 1:2, drop = FALSE]
+@
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lea-section6-figures/03-environmental-pca.pdf}
+\caption{Consistent projection of new environments after PCA (top) and an
+ incorrect approach using independent PCAs (bottom). The point clouds are
+ shown in the original environmental coordinates, with the respective PCA
+ axes overlaid. The fitting centre, scaling (if used) and axes must remain
+ fixed. The example is illustrative.}
+\label{fig:lea4-preprocessing-pca}
+\end{figure}
+
+LEA automatically reuses supported transformations specified in the
+ \texttt{formula} argument of \texttt{lfmm2()}. For these fits, supply the
+ original variables as a numeric data frame. Consistent standardization
+ is also available when calling \texttt{genetic.offset()} directly with raw
+ data and \texttt{scale = TRUE}. However, preprocessing performed outside
+ LEA cannot be automatically reconstructed from a fitted model. Users should
+ retain the parameters and objects used to transform the fitting data and
+ reuse them when preparing new observations.
+
+Adaptive genomic spaces provide a useful graphical representation of
+ predicted genetic changes under new environmental conditions. When all
+ relevant directions are represented, the squared length of a genetic
+ displacement gives the complete genomic offset. In Section~7,
+ we introduce \texttt{genetic.offset()}, which directly calculates complete
+ genomic offsets and provides a spectral analysis specifically designed to
+ characterize the environmental changes under consideration. It does not
+ require an adaptive-space object as input.
+
+\clearpage
+
+\section{Genomic offset using \texttt{genetic.offset()}}
+
+\subsection{Biological interpretation of genomic offset}
+
+Genomic offset statistics have been developed to investigate the potential
+ consequences of environmental change for locally adapted populations. They
+ use GEA models to quantify the magnitude of predicted genetic changes
+ associated with differences between current and altered environmental
+ conditions. A population adapted to its local environment may experience a
+ decline in fitness when exposed to new conditions. Under appropriate models
+ of local adaptation, genomic offset can be related to expected loss of
+ log-relative fitness \citep{LEA4_Gain2023}; see also \emph{Insights}
+ (submitted manuscript; \citealp{LEA4_Insights}).
+
+The geometric genomic offset measures the mean squared difference between
+ genetic compositions predicted by a GEA model under two sets of environmental
+ conditions. Using the GEA metric introduced in Section~5.5, it is defined by
+\[
+ \mathrm{GO}(x,x^*)=h^\top C_bh
+ =\frac{1}{L}\sum_{\ell=1}^{L}(b_\ell^\top h)^2,
+ \qquad h=x^*-x.
+\]
+Here $h$ is expressed in the predictor coordinates of the fitted model.
+ The function \texttt{genetic.offset()} returns this quadratic quantity,
+ not its square root. Environmental changes of similar magnitude can lead
+ to very different genomic offsets because the metric accounts for the
+ strengths and joint structure of GEA effects across loci.
+
+As illustrated in Figure~\ref{fig:lea4-current-future}, genomic offset can
+ also be understood as the squared length of a genetic displacement when all
+ relevant directions are represented. The functions \texttt{adaptive.space()}
+ and \texttt{genetic.offset()} are complementary applications of the same GEA
+ metric. Computing genomic offsets does not require the prior construction
+ of an adaptive genomic space.
+
+The relationship to expected log-relative fitness loss under models of
+ stabilizing selection gives genomic offset a biological interpretation
+ beyond that of a statistical distance. It depends, however, on the model
+ of adaptation, genetic architecture and environmental predictors. Genomic
+ offset is not by itself a quantitative estimate of fitness.
+
+\subsection{Computing genomic offsets}
+
+The \texttt{genetic.offset()} function provides two ways of computing genomic
+ offsets. Users can supply genotype data together with current and altered
+ environmental conditions, or reuse a previously fitted LFMM. The latter
+ avoids fitting the same model again.
+
+\paragraph{Reusing a fitted LFMM.}
+We reuse the LFMM stored in \texttt{fit} from Section~5 and the current and future environmental conditions introduced in Section~6. The rows of the two environmental
+ matrices must correspond to the same individuals or locations, in the same
+ order. The GEA metric stored in the fitted object is used to calculate
+ complete genomic offsets for all fitted loci.
+
+\noindent\begin{minipage}{\linewidth}
+<<lea7-fitted, cache=FALSE>>=
+# Compute complete offsets using the fitted LFMM
+go.fitted <- genetic.offset(fit, new.env = X,
+                            pred.env = future)
+GO <- go.fitted$offset
+head(GO)
+summary(GO)
+@
+\end{minipage}
+\par
+
+The vector \texttt{GO} contains the mean squared predicted changes for the
+ 200 paired environments. The result also contains the spectral information
+ presented in Section~7.5.
+
+\paragraph{Computing offsets directly from data.}
+Alternatively, the function can estimate a new LFMM from genotype data and
+ fitting environments. The number of latent factors should be chosen as in
+ Section~5.1. Here \texttt{env} supplies the fitting environments and, by
+ default, the current environments. The following alternative call is shown
+ for illustration; we do not repeat the fit in this example.
+
+<<lea7-raw, eval=FALSE, cache=FALSE>>=
+go.raw <- genetic.offset(Y, env = X, pred.env = future,
+                         K = 2, scale = FALSE)
+@
+
+\paragraph{Standardization.}
+With raw data and \texttt{scale = TRUE}, current and future environmental
+ conditions are standardized using the means and sample standard deviations
+ of the fitting data. Refitting a regularized LFMM after standardization may
+ nevertheless slightly affect the offsets. For an existing fit, supply the
+ predictors in its fitted coordinates; see Section~6.6 for transformations
+ performed by the user.
+
+\paragraph{Storing GEA coefficients.}
+When offsets are computed using all fitted loci, the complete matrix of GEA
+ coefficients need not be retained: the GEA metric contains the required
+ information. This can reduce memory requirements for large genomic data sets.
+ To compute offsets using different subsets of loci from an existing fit,
+ retain individual coefficients using \texttt{effect.sizes = TRUE}.
+
+\paragraph{Mean absolute predicted change.}
+An alternative, RONA-like statistic averages the absolute predicted changes
+ across loci rather than their squares. If GEA coefficients are available,
+ it can be computed directly in R (here for all fitted loci):
+
+<<lea7-absolute, cache=FALSE>>=
+# Mean absolute predicted change on the fitted scale
+H <- future - X
+mean.absolute.change <- rowMeans(abs(H %*% t(fit@B)))
+round(head(mean.absolute.change), 4)
+@
+
+This statistic differs from the quadratic genomic offset and is not returned
+by \texttt{genetic.offset()}. The calculation requires a matrix of predicted
+changes at every locus and is intended for small data sets.
+
+\subsection{Visualizing genomic offset predictions}
+
+\paragraph{Distribution of genomic offsets.}
+Figure~\ref{fig:lea7-offset-distribution} displays the distribution of
+ genomic offsets for the 200 individuals in our simulated data set. The
+ values reflect both the magnitude and direction of environmental
+ displacements, weighted by the GEA metric estimated from all 510 loci.
+
+<<lea7-distribution, eval=FALSE, cache=FALSE>>=
+oldpar <- par(mar = c(4, 4, 1, 1))
+hist(GO, breaks = 20, col = "steelblue", border = "white",
+     main = "", xlab = "Genomic offset",
+     ylab = "Number of individuals")
+abline(v = mean(GO), lty = 2)
+par(oldpar)
+@
+
+\begin{figure}[H]
+\centering
+<<lea7-distribution-render, ref.label="lea7-distribution", eval=TRUE, echo=FALSE, cache=FALSE, fig.width=5.5, fig.height=3.0, out.width='0.85\\linewidth', fig.show='hold'>>=
+@
+\caption{Distribution of genomic offsets for 200 individuals exposed to
+ random environmental changes. The dashed line indicates the mean offset.}
+\label{fig:lea7-offset-distribution}
+\end{figure}
+
+\paragraph{Genomic offsets in the adaptive genomic space.}
+We reuse the coordinates computed in Section~6 and colour the same subset of
+ predicted genetic displacements according to their complete genomic offsets
+ (Figure~\ref{fig:lea7-offset-arrows}). The length of an arrow represents
+ the displacement in the two-dimensional projection, whereas its colour
+ accounts for all genetic dimensions.
+
+<<lea7-arrows, eval=FALSE, cache=FALSE>>=
+# Colour displacements by their complete genomic offsets
+pal <- hcl.colors(100, "Viridis")
+br <- seq(min(GO), max(GO), length.out = 101)
+cols <- pal[cut(GO, breaks = br, include.lowest = TRUE,
+                labels = FALSE)]
+oldpar <- par(no.readonly = TRUE)
+layout(matrix(1:2, nrow = 1), widths = c(5.5, 1.2))
+par(mar = c(4, 4, 1, .5))
+plot(G.adapt[, 1:2], asp = 1, pch = 19, cex = .7,
+     xlim = range(G.adapt[, 1], G.future[, 1]),
+     ylim = range(G.adapt[, 2], G.future[, 2]),
+     col = "grey75", xlab = "GPC1", ylab = "GPC2")
+idx <- seq(1, nrow(X), by = 10)
+arrows(G.adapt[idx, 1], G.adapt[idx, 2],
+       G.future[idx, 1], G.future[idx, 2],
+       col = cols[idx], length = .07, lwd = 2)
+# Quantitative colour key
+par(mar = c(4, .3, 1, 4.3))
+plot.new()
+plot.window(xlim = c(0, 1), ylim = range(GO),
+            xaxs = "i", yaxs = "i")
+rect(0, br[-101], 1, br[-1], col = pal, border = NA)
+ticks <- pretty(range(GO), n = 5)
+ticks <- ticks[ticks >= min(GO) & ticks <= max(GO)]
+axis(4, at = ticks, las = 1, cex.axis = .8)
+mtext("Genomic offset", side = 4, line = 3)
+box()
+layout(1)
+par(oldpar)
+@
+
+\begin{figure}[H]
+\centering
+<<lea7-arrows-render, ref.label="lea7-arrows", eval=TRUE, echo=FALSE, cache=FALSE, fig.width=6.7, fig.height=4.5, out.width='\\linewidth', fig.show='hold'>>=
+@
+\caption{Random environmental displacements represented in the adaptive
+ genomic space for a subset of 20 individuals. Grey points represent current
+ environments. Arrows are coloured according to their complete genomic
+ offsets. Arrow lengths represent genetic displacements in the two-dimensional
+ projection, whereas colours account for all genetic dimensions.}
+\label{fig:lea7-offset-arrows}
+\end{figure}
+
+\paragraph{Comparing genomic offset with environmental distances.}
+As described in Section~6.3, local adaptation in this simulation involves
+ two quantitative traits strongly associated with the first two predictors.
+ The squared environmental distance based on \texttt{env1} and \texttt{env2}
+ therefore provides an approximate proxy for log-relative fitness loss under
+ the simulation conditions. We compare offsets with squared environmental
+ distances computed in the original predictor units, using all four or only
+ the first two predictors. The latter comparison uses knowledge of the
+ simulation model that is generally unavailable in empirical studies.
+
+<<lea7-distances, cache=FALSE>>=
+# Squared environmental distances
+D.all <- rowSums(H^2)
+D.12 <- rowSums(H[, 1:2]^2)
+round(c(All = cor(D.all, GO), Env12 = cor(D.12, GO)), 3)
+@
+
+Figure~\ref{fig:lea7-distance-comparison} allows us to assess whether genomic
+ offsets reflect the environmental dimensions relevant to adaptation in this
+ simulation, without specifying those dimensions when fitting the GEA model.
+
+<<lea7-distance-plot, eval=FALSE, cache=FALSE>>=
+oldpar <- par(mfrow = c(1, 2), mar = c(4.5, 4, 2.5, .8))
+distances <- list(D.all, D.12)
+for (j in 1:2) {
+  plot(distances[[j]], GO, pch = 19, cex = .7,
+       col = c("grey50", "steelblue")[j],
+       main = c("A. All predictors", "B. First two")[j],
+       cex.main = .9, ylim = range(GO),
+       xlab = "Squared environmental distance",
+       ylab = "Genomic offset")
+  legend("topleft", sprintf("r = %.3f",
+         cor(distances[[j]], GO)), bty = "n")
+}
+par(oldpar)
+@
+
+\begin{figure}[H]
+\centering
+<<lea7-distance-render, ref.label="lea7-distance-plot", eval=TRUE, echo=FALSE, cache=FALSE, fig.width=6.7, fig.height=3.5, out.width='\\linewidth', fig.show='hold'>>=
+@
+\caption{Relationships between genomic offset and squared environmental
+ distances calculated from all four predictors (A) or from the first two
+ predictors (B). The latter distance is an approximate proxy for
+ log-relative fitness loss in this simulation. Pearson correlations are
+ indicated in each panel.}
+\label{fig:lea7-distance-comparison}
+\end{figure}
+
+Although the GEA model includes all four environmental predictors, genomic
+ offsets are almost perfectly correlated with the squared environmental
+ distances based on the two predictors most strongly associated with the
+ adaptive traits. These comparisons do not constitute a direct validation
+ against measured fitness.
+
+\subsection{Selecting loci for prediction}
+
+The selection of loci for genomic offset prediction should be distinguished
+ from identifying candidate loci in genome scans for natural selection.
+ In predictive applications, loci with weak environmental effects may
+ collectively provide substantial information about local adaptation.
+ Restricting calculations to a small number of statistically significant
+ loci may exclude an important fraction of polygenic adaptive variation.
+ Selecting loci with stronger evidence of environmental associations may
+ improve predictions \citep{LEA4_Gain2023}, but we recommend avoiding overly
+ stringent significance thresholds. Ideally, locus selection for prediction
+ should address a bias--variance trade-off; optimizing this choice is difficult
+ because independent fitness data are rarely available.
+
+The \texttt{candidate.loci} argument allows genomic offsets to be calculated
+ for a subset of loci. Here we reuse the fitted model and rank loci according
+ to the joint GEA tests from Section~5.2. We compare the ten top hits, the
+ top 100 loci (approximately 20\%), 100 randomly chosen loci and all 510 loci.
+ Individual GEA coefficients must have been retained to select a subset from
+ an existing LFMM. Neither the LFMM nor the tests need to be rerun.
+
+<<lea7-subsets, cache=FALSE>>=
+# Rank loci using joint GEA tests
+ranking <- order(pv$pvalues)
+# Reproducible random subset
+set.seed(123)
+loci <- list(Top10 = ranking[1:10],
+             Top100 = ranking[1:100],
+             Random100 = sample(ncol(Y), 100))
+go.subsets <- lapply(loci, function(idx) {
+  genetic.offset(fit, new.env = X, pred.env = future,
+                 candidate.loci = idx)$offset
+})
+go.subsets$All <- GO
+round(sapply(go.subsets, cor, y = D.12), 3)
+@
+
+Figure~\ref{fig:lea7-locus-selection} compares the four sets of loci using
+ the same approximate fitness-loss proxy as above. The random sample provides
+ a comparison with the top 100 loci using the same number of loci.
+
+<<lea7-subset-plot, eval=FALSE, cache=FALSE>>=
+oldpar <- par(mfrow = c(2, 2), mar = c(4.5, 4, 2.5, .8))
+titles <- c("A. Top 10 loci", "B. Top 100 loci",
+            "C. Random 100 loci", "D. All 510 loci")
+for (j in seq_along(go.subsets)) {
+  g <- go.subsets[[j]]
+  plot(D.12, g, pch = 19, cex = .7, col = "steelblue",
+       main = titles[j], cex.main = .9,
+       xlab = "Squared environmental distance",
+       ylab = "Genomic offset")
+  legend("topleft", sprintf("r = %.3f", cor(D.12, g)),
+         bty = "n")
+}
+par(oldpar)
+@
+
+\begin{figure}[H]
+\centering
+<<lea7-subset-render, ref.label="lea7-subset-plot", eval=TRUE, echo=FALSE, cache=FALSE, fig.width=6.7, fig.height=5.8, out.width='\\linewidth', fig.show='hold'>>=
+@
+\caption{Relationships between genomic offset and the approximate fitness-loss
+ proxy for four sets of genomic loci: the ten smallest joint GEA p-values,
+ the top 100 loci, 100 randomly selected loci and all 510 loci. Pearson
+ correlations are indicated in each panel. Vertical scales may differ.}
+\label{fig:lea7-locus-selection}
+\end{figure}
+
+Offsets based on different subsets are averages over different sets of GEA
+ coefficients. Larger offsets do not necessarily imply better predictions.
+ In this example, restricting the analysis to the ten strongest associations
+ reduces the correlation with the fitness-loss proxy. Using all loci provides
+ the highest correlation among the four sets considered.
+ This single simulation and random subset illustrate sensitivity to locus
+ selection, rather than establish an optimal predictive strategy. Whenever
+ possible, independent fitness or performance data should be used to evaluate
+ predictive relevance.
+
+\subsection{Spectral analysis of environmental changes}
+
+The main dimensions of environmentally associated genomic variation in the
+ reference data need not correspond to the main dimensions of predicted
+ genetic changes under altered environmental conditions. To characterize
+ these changes, \texttt{genetic.offset()} combines the GEA metric with
+ information on the environmental displacements under consideration.
+
+For $m$ displacements $h_i$, the uncentered second moment and the matrix
+ whose spectrum is analyzed are
+\[
+ M_h=\frac{1}{m}\sum_{i=1}^{m}h_i h_i^\top,\qquad
+ C_{b,h}=M_h^{1/2}C_bM_h^{1/2}.
+\]
+Unlike the covariance matrix, the second moment retains systematic changes
+ shared by populations. For example, if all populations experience the same
+ increase in temperature and no other change, the covariance of their
+ displacements is zero, although the genomic offsets may be substantial.
+
+The eigenvalues of $C_{b,h}$ decompose the mean genomic offset,
+ $\overline{\mathrm{GO}}=\sum_j\lambda_j$. Their relative contributions
+ describe the proportions of mean offset associated with orthogonal
+ spectral directions of predicted genetic change. The participation ratio
+ introduced in Section~5.5 measures the effective dimensionality of these
+ changes. Both quantities depend on the environmental scenarios considered.
+
+We compare the three spectra using the existing fitted objects and all loci
+ (Figure~\ref{fig:lea7-three-spectra}). No new GEA estimation is needed.
+
+\noindent\begin{minipage}{\linewidth}
+<<lea7-spectra-data, cache=FALSE>>=
+spectra <- cbind(GEA = space$gea$proportion,
+                 Adaptive = space$genomic.pca$proportion,
+                 Offset = go.fitted$proportion)
+r.eff <- c(space$gea$spectral.effective.rank,
+           space$genomic.pca$spectral.effective.rank,
+           go.fitted$spectral.effective.rank)
+names(r.eff) <- colnames(spectra)
+round(100 * spectra, 2)
+round(r.eff, 2)
+@
+\end{minipage}
+\par
+
+<<lea7-three-spectra, eval=FALSE, cache=FALSE>>=
+oldpar <- par(mfrow = c(1, 3), mar = c(4, 3.8, 3.4, .5))
+titles <- c("A. GEA metric", "B. Adaptive space",
+            "C. Genomic offset")
+lim <- c(0, 1.12 * max(100 * spectra))
+for (j in 1:3) {
+  barplot(100 * spectra[, j], ylim = lim,
+          names.arg = seq_len(nrow(spectra)),
+          main = titles[j], cex.main = 1,
+          col = c("steelblue", "seagreen", "chocolate")[j],
+          xlab = "Spectral axis", ylab = "Contribution (%)")
+  mtext(sprintf("Participation ratio: %.2f", r.eff[j]),
+        side = 3, line = .25, cex = 0.8)
+}
+par(oldpar)
+@
+
+\begin{figure}[H]
+\centering
+<<lea7-three-spectra-render, ref.label="lea7-three-spectra", eval=TRUE, echo=FALSE, cache=FALSE, fig.width=7, fig.height=3.3, out.width='\\linewidth', fig.show='hold'>>=
+@
+\caption{Comparison of the GEA spectrum (A), the adaptive genomic space
+ spectrum (B) and the genomic offset spectrum (C), obtained from the same
+ fitted LFMM using all genomic loci. They describe genetic sensitivity,
+ environmentally associated genomic variation in the reference data, and
+ contributions to mean genomic offset, respectively. Participation ratios
+ indicate the effective dimensionality of each spectrum. Axes are ordered
+ independently in each panel.}
+\label{fig:lea7-three-spectra}
+\end{figure}
+
+The three analyses are based on the same GEA metric but address complementary
+ biological questions:
+
+\begin{center}
+\begin{tabular}{@{}p{.28\linewidth}p{.65\linewidth}@{}}
+\hline
+\textbf{Spectral analysis} & \textbf{Biological question} \\
+\hline
+GEA metric & Which unit environmental directions are associated with the
+ strongest predicted genetic changes? \\
+Adaptive genomic space & Which directions account for most environmentally
+ associated genomic variation across reference observations? \\
+Genomic offset & Which directions contribute most to mean genomic offset
+ under the environmental scenarios considered? \\
+\hline
+\end{tabular}
+\end{center}
+
+Their effective dimensions may differ because environmental variability and
+ environmental changes need not follow the same directions. Together, they
+ provide complementary views of GEA effects, patterns of potential local
+ adaptation, and the predicted genetic consequences of environmental change.
+
+\subsection{Biological interpretation and limitations}
+
+The theoretical relationship between genomic offset and log-relative fitness
+ loss provides a biological foundation for interpreting genomic offset
+ predictions. However, the strength of this relationship depends on the
+ genetic architecture of adaptation, the nature of selection, and the extent
+ to which environmental predictors capture the ecological factors involved in
+ local adaptation. Departures from local adaptive equilibrium, phenotypic
+ plasticity, genotype-by-environment interactions, and spatial variation in
+ selection regimes may affect predictive relevance \citep{LEA4_Gain2023};
+ see also \emph{Insights} (submitted manuscript; \citealp{LEA4_Insights}).
+
+Whenever possible, genomic offset predictions should be evaluated using
+ independent biological data, such as fitness-related traits measured in
+ common-garden or reciprocal transplant experiments. In their absence, offsets
+ should be interpreted as genetically informed indicators of potential
+ maladaptation rather than direct estimates of realized fitness or population
+ vulnerability.
+
+By combining GEA estimation, adaptive genomic representations and genomic
+ offset prediction, LEA provides a unified framework for investigating the
+ relationships between genetic variation, local adaptation and environmental
+ change. These complementary approaches extend conventional genome scans
+ beyond identifying individual loci, providing a multivariate and predictive
+ perspective on the genetic basis of local adaptation.
+
+% LEA4_WORKFLOW_END
 
 
 \newpage
+
+\section*{Session Information}
+
+The following output records the R session used to build this vignette.
+
+<<lea-session-information, eval=TRUE, cache=FALSE>>=
+sessionInfo()
+@
 
 \bibliographystyle{cse}
 \bibliography{biblio}

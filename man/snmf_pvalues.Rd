@@ -48,39 +48,51 @@ Martins, H., Caye, K., Luu, K., Blum, M. G. B., Francois, O. (2016). Identifying
 
 
 \examples{
-### Example of analyses using snmf ###
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-snmf_pvalues-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-data("tutorial")
-# creation of a genotype file, "genotypes.lfmm".
-# The data contain 400 SNPs for 50 individuals.
-write.geno(tutorial.R, "genotypes.geno")
+    ### Example of analyses using snmf ###
+
+    data("tutorial", envir = environment())
+    # creation of a genotype file, "genotypes.lfmm".
+    # The data contain 400 SNPs for 50 individuals.
+    write.geno(tutorial.R, "genotypes.geno")
 
 
-################
-# snmf runs    #
-################
+    ################
+    # snmf runs    #
+    ################
 
-# main options, K: the number of ancestral populations, 
-#        entropy: cross-entropy criterion, 
-#        CPU: the number of CPUs.
+    # main options, K: the number of ancestral populations,
+    #        entropy: cross-entropy criterion,
+    #        CPU: the number of CPUs.
 
-project.snmf = snmf("genotypes.geno", 
-                    K = 4, 
-                    entropy = TRUE,
-                    ploidy = 2,
-                    repetitions = 10,
-                    project = "new")
+    project.snmf = snmf("genotypes.geno",
+                        K = 4,
+                        entropy = TRUE,
+                        ploidy = 2,
+                        repetitions = 10,
+                        project = "new")
 
-# genome scan using adjusted p-values (genomic control method)
+    # genome scan using adjusted p-values (genomic control method)
 
-p = snmf.pvalues(project.snmf, entropy = TRUE, ploidy = 2, K = 4)
-p$GIF
+    p = snmf.pvalues(project.snmf, entropy = TRUE, ploidy = 2, K = 4)
+    print(p$GIF)
 
-par(mfrow = c(2,1))
-hist(p$pvalues, col = "orange")
+    par(mfrow = c(2,1))
+    hist(p$pvalues, col = "orange")
 
-plot(-log10(p$pvalues), pch = 19, col = "blue", cex = .7)
-
+    plot(-log10(p$pvalues), pch = 19, col = "blue", cex = .7)
+    invisible(NULL)
+})()
 }
 
 

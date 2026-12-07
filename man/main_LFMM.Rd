@@ -24,7 +24,12 @@
 
 
 \title{Fitting Latent Factor Mixed Models (MCMC algorithm)}
-\description{Latent Factor Mixed Models (LFMMs) are factor regression models in which the response variable is a genotypic matrix, and the explanatory variables are environmental measures of ecological interest or trait values. The \code{\link{lfmm}} function estimates latent factors and effect sizes based on an MCMC algorithm. The resulting object can be used in the function \code{\link{lfmm.pvalues}} to identify genetic polymorphisms exhibiting association with ecological gradients or phenotypes, while correcting for unobserved confounders. An exact and computationally efficient least-squares method is implemented in the function \code{\link{lfmm2}} which should be the prefered option.
+\description{Latent Factor Mixed Models (LFMMs) are factor regression models in which the response variable is a genotypic matrix, and the explanatory variables are environmental measures of ecological interest or trait values. The \code{\link{lfmm}} function estimates latent factors and effect sizes based on an MCMC algorithm. The resulting object can be used in the function \code{\link{lfmm.pvalues}} to identify genetic polymorphisms exhibiting association with ecological gradients or phenotypes, while correcting for unobserved confounders. The MCMC-based \code{lfmm()} function is retained for historical
+reasons and backward compatibility. For new analyses, users
+are strongly encouraged to use \code{\link{lfmm2}} for model
+estimation and \code{\link{lfmm2.test}} for association testing.
+These functions provide a computationally efficient alternative
+to the original MCMC approach.
 }
 
 \usage{
@@ -157,11 +162,12 @@ The following methods can be applied to an object of class \code{lfmmProject}:
     Olivier Francois
 }
 \seealso{
+\code{\link{lfmm2}}
+\code{\link{lfmm2.test}}
 \code{\link{lfmm.data}}
 \code{\link{z.scores}}
 \code{\link{lfmm.pvalues}}
 \code{\link{pca}}
-\code{\link{lfmm}}
 \link{tutorial}
 }
 \references{
@@ -170,57 +176,33 @@ associations between loci and environmental gradients using latent factor mixed
 models}. Molecular biology and evolution, 30(7), 1687-1699.
 }
 \examples{
-### Example of analysis using lfmm ###
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-main_LFMM-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-data("tutorial")
-# creation of a genotype file: genotypes.lfmm.
-# The file contains 400 SNPs for 50 individuals.
-write.lfmm(tutorial.R, "genotypes.lfmm")
+    # Legacy API illustration only. For new analyses, use lfmm2() and lfmm2.test().
+    # This short run does not establish convergence or inferential reliability.
+    data("tutorial", envir = environment())
+    # 400 SNPs and one environmental predictor for 50 individuals.
+    write.lfmm(tutorial.R, "genotypes.lfmm")
+    write.env(tutorial.C, "gradients.env")
 
-# Creation of a phenotype/environment file: gradient.env.
-# One environmental predictor for 40 individuals.
-write.env(tutorial.C, "gradients.env")
+    project <- lfmm("genotypes.lfmm", "gradients.env", K = 6,
+                    repetitions = 1, iterations = 1000, burnin = 500,
+                    project = "new")
+    show(project)
 
-################
-# running lfmm #
-################
-
-# main options, K: (the number of latent factors), 
-#           CPU: the number of CPUs.
-
-# Runs with K = 6 and 5 repetitions.
-# runs with 6000 iterations 
-# including 3000 iterations for burnin.
-# Around 30 seconds per run.
-project = lfmm( "genotypes.lfmm", 
-                "gradients.env", 
-                 K = 6, 
-                 repetitions = 5, 
-                 project = "new")
-
-# get adjusted p-values using all runs
-pv = lfmm.pvalues(project, K = 6)
-
-# Evaluate FDR and POWER (TPR)
-for (alpha in c(.05,.1,.15,.2)) {
-    # expected FDR
-    print(paste("expected FDR:", alpha))
-    L = length(pv$pvalues)
-    # Benjamini-Hochberg's mehod for an expected FDR = alpha.
-    w = which(sort(pv$pvalues) < alpha * (1:L)/L)
-    candidates = order(pv$pvalues)[w]
-
-    # estimated FDR and True Positive Rate
-    # The targets SNPs are loci 351 to 400
-    Lc = length(candidates)
-    estimated.FDR = length(which(candidates <= 350))/Lc
-    estimated.TPR = length(which(candidates > 350))/50
-    print(paste("FDR:", estimated.FDR, "True Positive Rate:", estimated.TPR))
-}
-
-
-# remove project
-remove.lfmmProject("genotypes_gradients.lfmmProject")
+    # Demonstrate project removal; the input files are cleaned up on exit.
+    remove.lfmmProject("genotypes_gradients.lfmmProject")
+    invisible(NULL)
+})()
 }
 
 \keyword{lfmm}

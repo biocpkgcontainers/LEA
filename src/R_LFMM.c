@@ -30,7 +30,7 @@
 void R_LFMM(char **R_input_file, char **R_output_file, char **R_cov_file,
             int *R_n, int *R_L, int *R_D, int *R_nd,
             int *R_K, int *R_Niter, int *R_burn,
-            int *R_num_CPU, long long *R_seed, int *R_missing_data, int *R_all,
+            int *R_num_CPU, int *R_seed, int *R_missing_data, int *R_all,
             double *R_dic, double *R_dev, double *noise_epsilon,
             double *b_epsilon, int *init)
 {
@@ -51,7 +51,7 @@ void R_LFMM(char **R_input_file, char **R_output_file, char **R_cov_file,
         param->noise_epsilon = *noise_epsilon;
         param->b_epsilon = *b_epsilon;
         param->missing_data = *R_missing_data;
-        param->seed = *R_seed;
+        param->seed = (long long)(*R_seed);
         param->all = *R_all;
         strcpy(param->output_file, *R_output_file);
         strcpy(param->input_file, *R_input_file);

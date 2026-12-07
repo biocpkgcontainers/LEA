@@ -33,39 +33,52 @@ Q matrix.
 }
 
 \examples{
-# creation of a genotype file: genotypes.geno.
-# 400 SNPs for 50 individuals.
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-barchart-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-data("tutorial")
-write.geno(tutorial.R, "genotypes.geno")
+    # creation of a genotype file: genotypes.geno.
+    # 400 SNPs for 50 individuals.
 
-################
-# running snmf #
-################
+    data("tutorial", envir = environment())
+    write.geno(tutorial.R, "genotypes.geno")
 
-project.snmf <- snmf("genotypes.geno", 
-                    K = 4, entropy = TRUE, 
-                    repetitions = 10,
-                    project = "new")
+    ################
+    # running snmf #
+    ################
 
-# get the cross-entropy value for each run 
-ce <- cross.entropy(project.snmf, K = 4)
+    project.snmf <- snmf("genotypes.geno",
+                        K = 4, entropy = TRUE,
+                        repetitions = 10,
+                        project = "new")
 
-# select the run with the lowest cross-entropy value
-best <- which.min(ce)
+    # get the cross-entropy value for each run
+    ce <- cross.entropy(project.snmf, K = 4)
 
-# plot the ancestry coefficients for the best run and K = 4 
+    # select the run with the lowest cross-entropy value
+    best <- which.min(ce)
 
-my.colors <- c("tomato", "lightblue", "olivedrab", "gold")
+    # plot the ancestry coefficients for the best run and K = 4
 
-barchart(project.snmf, K = 4, run = best, 
-        border = NA, space = 0, col = my.colors, 
-        xlab = "Individuals", ylab = "Ancestry proportions", 
-        main = "Ancestry matrix") -> bp
-        
-axis(1, at = 1:length(bp$order), 
-      labels = bp$order, las = 3, 
-      cex.axis = .4)
+    my.colors <- c("tomato", "lightblue", "olivedrab", "gold")
+
+    barchart(project.snmf, K = 4, run = best,
+            border = NA, space = 0, col = my.colors,
+            xlab = "Individuals", ylab = "Ancestry proportions",
+            main = "Ancestry matrix") -> bp
+
+    axis(1, at = 1:length(bp$order),
+          labels = bp$order, las = 3,
+          cex.axis = .4)
+    invisible(NULL)
+})()
 }
 \author{
 Olivier Francois

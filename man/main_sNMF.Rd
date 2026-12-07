@@ -183,144 +183,156 @@ and Efficient Estimation of Individual Ancestry Coefficients}. Genetics,
 194(4): 973--983.
 }
 \examples{
-### Example of analysis using snmf ###
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-main_sNMF-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# Creation of the genotype file: genotypes.geno.
-# The data contain 400 SNPs for 50 individuals.
-data("tutorial")
-write.geno(tutorial.R, "genotypes.geno")
+    ### Example of analysis using snmf ###
 
-################
-# running snmf #
-################
+    # Creation of the genotype file: genotypes.geno.
+    # The data contain 400 SNPs for 50 individuals.
+    data("tutorial", envir = environment())
+    write.geno(tutorial.R, "genotypes.geno")
 
-project.snmf = snmf("genotypes.geno",
-                K = 1:10, 
-                entropy = TRUE, 
-                repetitions = 10,
-                project = "new")
+    ################
+    # running snmf #
+    ################
 
-# plot cross-entropy criterion of all runs of the project
-plot(project.snmf, cex = 1.2, col = "lightblue", pch = 19)
+    project.snmf = snmf("genotypes.geno",
+                    K = 1:10,
+                    entropy = TRUE,
+                    repetitions = 10,
+                    project = "new")
 
-# get the cross-entropy of the 10 runs for K = 4
-ce = cross.entropy(project.snmf, K = 4)
+    # plot cross-entropy criterion of all runs of the project
+    plot(project.snmf, cex = 1.2, col = "lightblue", pch = 19)
 
-# select the run with the lowest cross-entropy for K = 4
-best = which.min(ce)
+    # get the cross-entropy of the 10 runs for K = 4
+    ce = cross.entropy(project.snmf, K = 4)
 
-# display the Q-matrix
+    # select the run with the lowest cross-entropy for K = 4
+    best = which.min(ce)
 
-my.colors <- c("tomato", "lightblue", 
-              "olivedrab", "gold")
+    # display the Q-matrix
 
-barchart(project.snmf, K = 4, run = best, 
-        border = NA, space = 0, col = my.colors, 
-        xlab = "Individuals", ylab = "Ancestry proportions", 
-        main = "Ancestry matrix") -> bp
-        
-axis(1, at = 1:length(bp$order), 
-    labels = bp$order, las = 3, cex.axis = .4)
+    my.colors <- c("tomato", "lightblue",
+                  "olivedrab", "gold")
 
-###################
-# Post-treatments #
-###################
+    barchart(project.snmf, K = 4, run = best,
+            border = NA, space = 0, col = my.colors,
+            xlab = "Individuals", ylab = "Ancestry proportions",
+            main = "Ancestry matrix") -> bp
 
-# show the project
-show(project.snmf)
+    axis(1, at = 1:length(bp$order),
+        labels = bp$order, las = 3, cex.axis = .4)
 
-# summary of the project
-summary(project.snmf)
+    ###################
+    # Post-treatments #
+    ###################
 
-# get the cross-entropy for all runs for K = 4
-ce = cross.entropy(project.snmf, K = 4)
+    # show the project
+    show(project.snmf)
 
-# get the cross-entropy for the 2nd run for K = 4
-ce = cross.entropy(project.snmf, K = 4, run = 2)
+    # summary of the project
+    print(summary(project.snmf))
 
-# get the ancestral genotype frequency matrix, G, for the 2nd run for K = 4. 
-freq = G(project.snmf, K = 4, run = 2)
+    # get the cross-entropy for all runs for K = 4
+    ce = cross.entropy(project.snmf, K = 4)
 
-#############################
-# Advanced snmf run options #
-#############################
+    # get the cross-entropy for the 2nd run for K = 4
+    ce = cross.entropy(project.snmf, K = 4, run = 2)
 
+    # get the ancestral genotype frequency matrix, G, for the 2nd run for K = 4.
+    freq = G(project.snmf, K = 4, run = 2)
 
-# Q.input.file: init a run with a given ancestry coefficient matrix Q.
-# To run the example, remove the comment character
-
-# Example where Q is initialized with the matrix resulting 
-# from a previous run with K = 4
-
-# project.snmf = snmf("genotypes.geno", K = 4, 
-#     Q.input.file = "./genotypes.snmf/K4/run1/genotypes_r1.4.Q", project = "new")
+    #############################
+    # Advanced snmf run options #
+    #############################
 
 
+    # Q.input.file: init a run with a given ancestry coefficient matrix Q.
+    # To run the example, remove the comment character
 
-# I: init the Q matrix of a run from a smaller run with 100 randomly chosen 
-# SNPs. 
-project.snmf = snmf("genotypes.geno", K = 4, I = 100, project = "new")
+    # Example where Q is initialized with the matrix resulting
+    # from a previous run with K = 4
 
-# CPU: run snmf with 2 CPUs. 
-project.snmf = snmf("genotypes.geno", K = 4, CPU = 2, project = "new")
-
-# percentage: run snmf and calculate the cross-entropy criterion with 10% of 
-# masked genotypes, instead of 5% of masked genotypes. 
-project.snmf = snmf("genotypes.geno", K = 4, entropy = TRUE, percentage = 0.1, project = "new")
-
-# seed: choose the seed for the random generator.
-project.snmf = snmf("genotypes.geno", K = 4, seed = 42, project = "new")
-
-# alpha: choose the regularization parameter.
-project.snmf = snmf("genotypes.geno", K = 4, alpha = 100, project = "new")
-
-# tolerance: choose the tolerance parameter.
-project.snmf = snmf("genotypes.geno", K = 4, tolerance = 0.0001, project = "new")
+    # project.snmf = snmf("genotypes.geno", K = 4,
+    #     Q.input.file = "./genotypes.snmf/K4/run1/genotypes_r1.4.Q", project = "new")
 
 
 
-##########################
-# Manage an snmf project #
-##########################
+    # I: init the Q matrix of a run from a smaller run with 100 randomly chosen
+    # SNPs.
+    project.snmf = snmf("genotypes.geno", K = 4, I = 100, project = "new")
 
-# All the runs of snmf for a given file are 
-# automatically saved into an snmf project directory and a file.
-# The name of the snmfProject file is the same name as 
-# the name of the input file with a .snmfProject extension 
-# ("genotypes.snmfProject").
-# The name of the snmfProject directory is the same name as
-# the name of the input file with a .snmf extension ("genotypes.snmf/")
-# There is only one snmf Project for each input file including all the runs.
+    # CPU: run snmf with 2 CPUs.
+    project.snmf = snmf("genotypes.geno", K = 4, CPU = 2, project = "new")
 
-# An snmfProject can be load in a different session.
-project.snmf = load.snmfProject("genotypes.snmfProject") 
+    # percentage: run snmf and calculate the cross-entropy criterion with 10% of
+    # masked genotypes, instead of 5% of masked genotypes.
+    project.snmf = snmf("genotypes.geno", K = 4, entropy = TRUE, percentage = 0.1, project = "new")
 
-# An snmfProject can be exported to be imported in another directory
-# or in another computer
-export.snmfProject("genotypes.snmfProject")
+    # seed: choose the seed for the random generator.
+    project.snmf = snmf("genotypes.geno", K = 4, seed = 42, project = "new")
+
+    # alpha: choose the regularization parameter.
+    project.snmf = snmf("genotypes.geno", K = 4, alpha = 100, project = "new")
+
+    # tolerance: choose the tolerance parameter.
+    project.snmf = snmf("genotypes.geno", K = 4, tolerance = 0.0001, project = "new")
+
+
+
+    ##########################
+    # Manage an snmf project #
+    ##########################
+
+    # All the runs of snmf for a given file are
+    # automatically saved into an snmf project directory and a file.
+    # The name of the snmfProject file is the same name as
+    # the name of the input file with a .snmfProject extension
+    # ("genotypes.snmfProject").
+    # The name of the snmfProject directory is the same name as
+    # the name of the input file with a .snmf extension ("genotypes.snmf/")
+    # There is only one snmf Project for each input file including all the runs.
+
+    # An snmfProject can be load in a different session.
+    project.snmf = load.snmfProject("genotypes.snmfProject")
+
+    # An snmfProject can be exported to be imported in another directory
+    # or in another computer
+    export.snmfProject("genotypes.snmfProject")
 
 #ifndef windows
-dir.create("test", showWarnings = TRUE)
-#import
-newProject = import.snmfProject("genotypes_snmfProject.zip", "test")
-# combine projects
-combinedProject = combine.snmfProject("genotypes.snmfProject", "test/genotypes.snmfProject")
-# remove
-remove.snmfProject("test/genotypes.snmfProject")
+    dir.create("test", showWarnings = TRUE)
+    #import
+    newProject = import.snmfProject("genotypes_snmfProject.zip", "test")
+    # combine projects
+    combinedProject = combine.snmfProject("genotypes.snmfProject", "test/genotypes.snmfProject")
+    # remove
+    remove.snmfProject("test/genotypes.snmfProject")
 #endif
 
 #ifdef windows
-# remove
-remove.snmfProject("genotypes.snmfProject")
+    # remove
+    remove.snmfProject("genotypes.snmfProject")
 
-#import
-newProject = import.snmfProject("genotypes_snmfProject.zip")
+    #import
+    newProject = import.snmfProject("genotypes_snmfProject.zip")
 #endif
 
-# An snmfProject can be erased.
-# Caution: All the files associated with the project will be removed.
-remove.snmfProject("genotypes.snmfProject")
-
+    # An snmfProject can be erased.
+    # Caution: All the files associated with the project will be removed.
+    remove.snmfProject("genotypes.snmfProject")
+    invisible(NULL)
+})()
 }
 
 

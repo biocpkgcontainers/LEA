@@ -42,35 +42,47 @@ Gain C, Francois O. (2021). LEA 3: Factor models in population genetics and ecol
 
 
 \examples{
-### Example of analysis ###
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-impute-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-data("tutorial")
-# creation of a genotype file with missing genotypes
-# The data contain 400 SNPs for 50 individuals.
+    ### Example of analysis ###
 
-dat = as.numeric(tutorial.R)
-dat[sample(1:length(dat), 100)] <-  9
-dat <- matrix(dat, nrow = 50, ncol = 400 )
-write.lfmm(dat, "genotypes.lfmm")
+    data("tutorial", envir = environment())
+    # creation of a genotype file with missing genotypes
+    # The data contain 400 SNPs for 50 individuals.
 
-################
-# running snmf #
-################
+    dat = as.numeric(tutorial.R)
+    dat[sample(1:length(dat), 100)] <-  9
+    dat <- matrix(dat, nrow = 50, ncol = 400 )
+    write.lfmm(dat, "genotypes.lfmm")
 
-project.snmf = snmf("genotypes.lfmm", K = 4, 
-        entropy = TRUE, repetitions = 10,
-        project = "new")
-        
-# select the run with the lowest cross-entropy value
-best = which.min(cross.entropy(project.snmf, K = 4))
+    ################
+    # running snmf #
+    ################
 
-# Impute the missing genotypes
-impute(project.snmf, "genotypes.lfmm", method = 'mode', K = 4, run = best)
+    project.snmf = snmf("genotypes.lfmm", K = 4,
+            entropy = TRUE, repetitions = 10,
+            project = "new")
 
-# Compare with truth
-# Proportion of correct imputation results:
-mean( tutorial.R[dat == 9] == read.lfmm("genotypes.lfmm_imputed.lfmm")[dat == 9] )
+    # select the run with the lowest cross-entropy value
+    best = which.min(cross.entropy(project.snmf, K = 4))
 
+    # Impute the missing genotypes
+    impute(project.snmf, "genotypes.lfmm", method = 'mode', K = 4, run = best)
+
+    # Compare with truth
+    # Proportion of correct imputation results:
+    print(mean( tutorial.R[dat == 9] == read.lfmm("genotypes.lfmm_imputed.lfmm")[dat == 9] ))
+    invisible(NULL)
+})()
 }
 
 

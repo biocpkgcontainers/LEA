@@ -49,27 +49,40 @@ a genotypic matric in the \code{\link{lfmm}} format.
 
 
 \examples{
-# Creation of a file called "example.ancestrymap"
-# containing 4 SNPs for 3 individuals.
-data("example_ancestrymap")
-write.table(example_ancestrymap,"example.ancestrymap",
-col.names = FALSE, row.names = FALSE, quote = FALSE)
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-ancestrymap2lfmm-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# Conversion    from the ancestrymap format ("example.ancestrymap") 
-#               to the lfmm format ("example.lfmm").
-# By default,   the name of the output file is the same name
-#               as the input file with a .lfmm extension.
-# Create file:  "example.lfmm".
-output = ancestrymap2lfmm("example.ancestrymap")
+    # Creation of a file called "example.ancestrymap"
+    # containing 4 SNPs for 3 individuals.
+    data("example_ancestrymap", envir = environment())
+    write.table(example_ancestrymap,"example.ancestrymap",
+    col.names = FALSE, row.names = FALSE, quote = FALSE)
 
-# Conversion    from the ancestrymap format (example.ancestrymap) 
-#               to the geno format with the output file called plop.lfmm.
-# Create file:  "plop.lfmm".
-output = ancestrymap2lfmm("example.ancestrymap", "plop.lfmm")
+    # Conversion    from the ancestrymap format ("example.ancestrymap")
+    #               to the lfmm format ("example.lfmm").
+    # By default,   the name of the output file is the same name
+    #               as the input file with a .lfmm extension.
+    # Create file:  "example.lfmm".
+    output = ancestrymap2lfmm("example.ancestrymap")
 
-# As force = false and the file "example.lfmm" already exists,
-# nothing happens.
-output = ancestrymap2lfmm("example.ancestrymap", force = FALSE)
+    # Conversion    from the ancestrymap format (example.ancestrymap)
+    #               to the geno format with the output file called plop.lfmm.
+    # Create file:  "plop.lfmm".
+    output = ancestrymap2lfmm("example.ancestrymap", "plop.lfmm")
+
+    # As force = false and the file "example.lfmm" already exists,
+    # nothing happens.
+    output = ancestrymap2lfmm("example.ancestrymap", force = FALSE)
+    invisible(NULL)
+})()
 }
 
 

@@ -48,16 +48,29 @@ The input file must remain unchanged during reading.
 \code{\link{ped2lfmm}}
 }
 \examples{
-# tutorial contains a matrix of genotypes R with 1000 SNPs for 165 individuals.
-# and a matrix with an environmental variable C.
-data("tutorial")
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-readLfmm-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# write R in a file called "genotypes.lfmm"
-# Create file:    "genotypes.lfmm".
-write.lfmm(tutorial.R,"genotypes.lfmm")
+    # tutorial contains 400 SNPs for 50 individuals.
+    # One environmental predictor for 50 individuals.
+    data("tutorial", envir = environment())
 
-# read the file "genotypes.lfmm".
-R = read.lfmm("genotypes.lfmm")
+    # write R in a file called "genotypes.lfmm"
+    # Create file:    "genotypes.lfmm".
+    write.lfmm(tutorial.R,"genotypes.lfmm")
+
+    # read the file "genotypes.lfmm".
+    R = read.lfmm("genotypes.lfmm")
+    invisible(NULL)
+})()
 }
 
 

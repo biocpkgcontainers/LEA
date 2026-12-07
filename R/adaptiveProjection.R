@@ -170,12 +170,12 @@
     forward <- .adaptive_projection_scale(R, roots, "Covariance roots")
     backward <- .adaptive_projection_scale(R, inverse, "Whitening")
     Cb <- object$coefficient.metric$matrix
-    G <- F <- b <- NULL
+    G <- metric.factor <- b <- NULL
     if (r > 0L && r < d) {
         checked <- .adaptive_psd(Cb, tol, "Projection coefficient metric")
         b <- .adaptive_factor(Cb, checked, tol, "Supported coefficient factor")$factor
-        F <- .adaptive_matmult(b, forward, "Supported spectral factor")
-        G <- if (nrow(F)) .adaptive_gram(F, 1, "Supported Gram") else matrix(0,r,r)
+        metric.factor <- .adaptive_matmult(b, forward, "Supported spectral factor")
+        G <- if (nrow(metric.factor)) .adaptive_gram(metric.factor, 1, "Supported Gram") else matrix(0,r,r)
     }
     full <- object$genomic.pca$matrix
     if (is.null(full)) full <- .adaptive_congruence(Cb, Sigma,
@@ -196,7 +196,7 @@
         Cbz.residual.relative = if(full.scale > 0) residual/full.scale else if(residual == 0) 0 else Inf,
         status = if(r == 0L) "zero_support" else if(r < d) "reduced_support" else "full_support")
     list(r=r, R=R, roots=roots, forward=forward, backward=backward,
-        G=G, factor=F, coefficient.factor=b, diagnostics=diagnostics,
+        G=G, factor=metric.factor, coefficient.factor=b, diagnostics=diagnostics,
         tolerance=tol$projection,
         covariance.norm = sqrt(e$scale) * sqrt(sum(e$values)))
 }
@@ -222,9 +222,9 @@
         directions <- .adaptive_matmult(forward, rotated, "Full environmental directions")
         system <- "genomic.pca"
     } else if (r > 0L) {
-        G <- support$G; F <- support$factor
+        G <- support$G; metric.factor <- support$factor
         component <- .adaptive_spectrum(G, tol, object$threshold,
-            paste0("Support", seq_len(r)), "GPCS", factor = if(nrow(F)) F else NULL)
+            paste0("Support", seq_len(r)), "GPCS", factor = if(nrow(metric.factor)) metric.factor else NULL)
         N <- .adaptive_matmult(backward, component$vectors, "Supported whitening map")
         directions <- .adaptive_matmult(forward, component$vectors, "Supported environmental directions")
         system <- "genomic.pca.supported"
@@ -280,19 +280,19 @@
     if (any(wanted %in% c("full","support"))) {
         tol <- object$diagnostics$tolerances
         Cb <- object$coefficient.metric$matrix
-        F <- if (!is.null(support)) support$coefficient.factor else NULL
-        if (is.null(F)) F <- .adaptive_factor(Cb, .adaptive_psd(Cb, tol,
+        metric.factor <- if (!is.null(support)) support$coefficient.factor else NULL
+        if (is.null(metric.factor)) metric.factor <- .adaptive_factor(Cb, .adaptive_psd(Cb, tol,
             "Offset coefficient metric"), tol, "Offset coefficient factor")$factor
         if ("full" %in% wanted) {
-            sums<-.adaptive_projection_squares(.adaptive_matmult(D,t(F),"Full offset"),
+            sums<-.adaptive_projection_squares(.adaptive_matmult(D,t(metric.factor),"Full offset"),
                 "Full offset squared",details=TRUE)
             result$full<-sums$value;rounding$full<-sums$bounds
         }
         if ("support" %in% wanted) {
             U <- .adaptive_projection_in_support(D, support)
             V <- D - U
-            UF <- .adaptive_matmult(U, t(F), "Support offset")
-            VF <- .adaptive_matmult(V, t(F), "Perpendicular offset")
+            UF <- .adaptive_matmult(U, t(metric.factor), "Support offset")
+            VF <- .adaptive_matmult(V, t(metric.factor), "Perpendicular offset")
             sums<-.adaptive_projection_squares(UF,"Support offset squared",details=TRUE)
             result$support<-sums$value;rounding$support<-sums$bounds
             rounding$cross<-lapply(seq_len(nrow(D)),function(i)
@@ -676,13 +676,13 @@
     score.scale <- abs(D)%*%abs(public[,axes,drop=FALSE]); score.scale[score.scale==0]<-1
     checks$scores <- cmp(el(result$scores),score.expected,scale=score.scale)
     # Coefficient factor uncertainty is checked independently of spectral maps.
-    F <- coefficient.factor$factor
+    metric.factor <- coefficient.factor$factor
     # Coordinate equilibration, rather than a single global scale, protects
     # crossed-scale F1 factors even when the supported metric is exactly zero.
     cp <- rep(0,d); active <- diag(C)>0
     cp[active] <- floor(log2(diag(C)[active])/2)
-    Fn <- F; Cfactor <- C
-    for(j in seq_len(d)) Fn[,j] <- .adaptive_binary(F[,j],-cp[j],label)
+    Fn <- metric.factor; Cfactor <- C
+    for(j in seq_len(d)) Fn[,j] <- .adaptive_binary(metric.factor[,j],-cp[j],label)
     for(i in seq_len(d)) for(j in seq_len(d))
         Cfactor[i,j] <- .adaptive_binary(C[i,j],-cp[i]-cp[j],label)
     factor.check <- cmp(mm(t(Fn),Fn),el(Cfactor))

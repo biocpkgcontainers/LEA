@@ -5,5 +5,8 @@ bibentry(bibtype = "Article",
         person("Olivier", "Francois")),
     year = 2015,
     journal = "Methods in Ecology and Evolution",
-    url = "http://membres-timc.imag.fr/Olivier.Francois/lea.html"
+    doi = "10.1111/2041-210X.12382",
+    volume = "6",
+    pages = "925--929",
+    url = "https://doi.org/10.1111/2041-210X.12382"
 )

@@ -29,7 +29,7 @@ test_that("B1/4A reports separate controls and a fixed proposed budget", {
         expect_true(all(c("coefficient.factor","covariance.psd","products","inverse.roots",
             "restitution","reconstruction.and.axes")%in%names(p$budget.components)))
     }
-    single<-predict(a,b1_data(c(2,3)),axes=2)$diagnostics$precision
+    single<-predict(a,b1_data(c(2,3)),axes=2, coordinates = "environmental")$diagnostics$precision
     expect_identical(single$allowed.bound,p$allowed.bound)
 })
 
@@ -59,7 +59,7 @@ test_that("B1 A1-A4 comparisons use direct B, quadratic forms and independent SV
     H<-X%*%t(B)/sqrt(3); oracle<-svd(H,nu=2,nv=0)
     for(j in 1:2) expect_equal(abs(g$scores[,j]),abs(oracle$u[,j]*oracle$d[j]),tolerance=1e-11)
     for(metric in c("gea","genomic.pca")) {
-        r<-predict(a,X,metric=metric,type="displacement",reference=b1_data(c(0,0)),offset="all")
+        r<-predict(a,X,metric=metric,type="displacement",reference=b1_data(c(0,0)),offset="all", coordinates = "environmental")
         expect_equal(unname(r$offsets$full),unname(rowSums((X%*%t(B))^2)/3),tolerance=1e-11)
         expect_equal(unname(r$offsets$full),unname(rowSums((X%*%C)*X)),tolerance=1e-11)
         expect_equal(r$offsets$selected,r$offsets$full,tolerance=1e-11)
@@ -89,14 +89,14 @@ test_that("B1 F1-F3 preserve representable modes and fail explicit range errors"
     for(delta in c(0,2^-20)) {
         B<-matrix(c(1,-1+delta),1)
         a<-b1_fixture(Cb=crossprod(B),Sigma=matrix(1,2,2))
-        r<-predict(a,b1_data(c(1,1)),type="displacement",reference=b1_data(c(0,0)),offset="all")
+        r<-predict(a,b1_data(c(1,1)),type="displacement",reference=b1_data(c(0,0)),offset="all", coordinates = "environmental")
         expect_equal(r$offsets$selected,r$offsets$support,tolerance=1e-11)
     }
     # F3: heterogeneous units, huge fixed means, paired differences.
     a<-b1_fixture(Cb=diag(c(1e-12,1e12)),Sigma=diag(c(1e12,1e-12)),mean=c(1e10,1e-4))
     X<-b1_data(c(1e10+1,1e-4+1e-6)); ref<-b1_data(c(1e10,1e-4))
     h<-as.numeric(X-ref)
-    r<-predict(a,X,type="displacement",reference=ref,offset="all")
+    r<-predict(a,X,type="displacement",reference=ref,offset="all", coordinates = "environmental")
     expect_equal(r$offsets$full,sum(h^2*c(1e-12,1e12)),tolerance=1e-11)
     tiny<-b1_fixture(Cb=matrix(1e-300),Sigma=matrix(1))
     expect_error(predict(tiny,b1_data(1e-200,1),coordinates="genetic"),"range")
@@ -110,7 +110,7 @@ test_that("B1 F4 and S1-S4 distinguish complete and supported targets", {
         J<-diag(signs); a<-b1_fixture(J%*%C[order,order]%*%J,J%*%Sigma[order,order]%*%J)
         X<-b1_data(as.numeric(c(1e-8,-1e-8)[order]%*%J))
         before<-serialize(a,NULL)
-        r<-predict(a,X,type="displacement",reference=b1_data(c(0,0)),offset="all")
+        r<-predict(a,X,type="displacement",reference=b1_data(c(0,0)),offset="all", coordinates = "environmental")
         expect_identical(r$diagnostics$precision$target,"Pi Cb Pi")
         expect_equal(a$genomic.pca$eigenvalues,c(2,.25),tolerance=1e-12)
         expect_equal(r$offsets$full,2e-16+alpha*4e-16,tolerance=1e-11)
@@ -119,11 +119,11 @@ test_that("B1 F4 and S1-S4 distinguish complete and supported targets", {
     }
     a<-b1_fixture(matrix(c(1,-1,-1,1),2),diag(c(1,0)))
     for(h in list(c(1,1),c(0,1))) {
-        r<-predict(a,b1_data(h),type="displacement",reference=b1_data(c(0,0)),offset="all")
+        r<-predict(a,b1_data(h),type="displacement",reference=b1_data(c(0,0)),offset="all", coordinates = "environmental")
         expect_equal(r$offsets$full,r$offsets$support+r$diagnostics$decomposition$perp+
             r$diagnostics$decomposition$cross,tolerance=1e-12)
     }
-    s4<-predict(a,b1_data(c(2,10)),type="displacement",reference=b1_data(c(1,10)),offset="all")
+    s4<-predict(a,b1_data(c(2,10)),type="displacement",reference=b1_data(c(1,10)),offset="all", coordinates = "environmental")
     expect_true(s4$diagnostics$outside.support$newdata$outside.support)
     expect_false(s4$diagnostics$outside.support$displacement$outside.support)
 })
@@ -141,7 +141,7 @@ test_that("B1 dimensions, repeated axes, formulas and historical objects are cov
     a<-b1_fixture(Cb=diag(2),Sigma=diag(2))
     angle<-.37
     a$genomic.pca$vectors[,]<-matrix(c(cos(angle),sin(angle),-sin(angle),cos(angle)),2)
-    rotated<-predict(a,b1_data(c(1,2)))
+    rotated<-predict(a,b1_data(c(1,2)), coordinates = "environmental")
     expect_identical(rotated$diagnostics$precision$status,"passed_proposed_budget")
     expect_length(rotated$diagnostics$precision$axis.groups,1L)
     for(d in c(1L,6L)) {
@@ -158,23 +158,23 @@ test_that("B1 dimensions, repeated axes, formulas and historical objects are cov
     a<-b1_fixture(design=design)
     before<-serialize(a,NULL)
     r<-predict(a,data.frame(x=exp(2),y=3),type="displacement",
-        reference=data.frame(x=exp(1),y=2),offset="full")
+        reference=data.frame(x=exp(1),y=2),offset="full", coordinates = "environmental")
     expect_equal(unname(r$offsets$full),4+25,tolerance=1e-11)
     expect_identical(serialize(a,NULL),before)
     a<-b1_fixture(metric="gea");a$reference$available<-FALSE
     a$reference["mean"]<-list(NULL);a$reference["covariance"]<-list(NULL)
-    r<-predict(a,b1_data(c(1,2)),metric="gea",type="displacement",reference=b1_data(c(0,0)))
+    r<-predict(a,b1_data(c(1,2)),metric="gea",type="displacement",reference=b1_data(c(0,0)), coordinates = "environmental")
     expect_identical(r, predict(unserialize(serialize(a,NULL)),b1_data(c(1,2)),metric="gea",
-        type="displacement",reference=b1_data(c(0,0))))
+        type="displacement",reference=b1_data(c(0,0)), coordinates = "environmental"))
 })
 
 test_that("B1 deliberately unresolved weak modes and axes fail without budget tuning", {
     a<-b1_fixture(Cb=diag(c(1,1e-24)),Sigma=diag(2))
     # A global residual could hide this deletion. Coordinate energy must not.
     a$genomic.pca$eigenvalues[2]<-0
-    expect_error(predict(a,b1_data(c(1,1))),"B1.*coordinate.energy|B1.*weak.energy")
+    expect_error(predict(a,b1_data(c(1,1)), coordinates = "environmental"),"B1.*coordinate.energy|B1.*weak.energy")
     a<-b1_fixture();a$genomic.pca$vectors[,1]<-2*a$genomic.pca$vectors[,1]
-    expect_error(predict(a,b1_data(c(1,1))),"B1.*residual=.*scale=.*budget=.*axes=")
+    expect_error(predict(a,b1_data(c(1,1)), coordinates = "environmental"),"B1.*residual=.*scale=.*budget=.*axes=")
 })
 
 test_that("F2 correction verifies structural kernels without changing positive spectra", {
@@ -214,12 +214,12 @@ test_that("F2 correction never relaxes genuine weak positive directions", {
     b<-2^-50;small<-2^-80
     for(C in list(diag(c(1,1e-24)),matrix(c(1,b,b,b*b+small),2))) {
         a<-b1_fixture(C,diag(2))
-        r<-predict(a,b1_data(c(1,1)),metric="gea")
+        r<-predict(a,b1_data(c(1,1)),metric="gea", coordinates = "environmental")
         w<-r$diagnostics$precision$budget.components$reconstruction.and.axes$weak.energy
         expect_false(w$structural.witness$exact.gram.identity)
         expect_true(all(w$per.mode$normalization=="relative_positive"))
         a$gea$eigenvalues[2]<-0
-        expect_error(predict(a,b1_data(c(1,1)),metric="gea"),"coordinate.energy|weak.energy")
+        expect_error(predict(a,b1_data(c(1,1)),metric="gea", coordinates = "environmental"),"coordinate.energy|weak.energy")
     }
 })
 
@@ -273,7 +273,7 @@ test_that("F1 crossed-scale full, support and decomposition survive permutations
     }
     a<-b1_fixture(C,Sigma)
     for(h in list(c(1,0,0),c(0,0,3))) {
-        r<-predict(a,b1_data(h,3),type="displacement",reference=b1_data(rep(0,3),3),offset="all")
+        r<-predict(a,b1_data(h,3),type="displacement",reference=b1_data(rep(0,3),3),offset="all", coordinates = "environmental")
         expected<-if(h[1]!=0) C[1,1] else 9*C[3,3]
         expect_equal(unname(r$offsets$full)/expected,1,tolerance=1e-14)
         expect_gt(r$offsets$full,0)
@@ -306,7 +306,7 @@ test_that("B1-C encloses support Grams and rejects environmental leakage on null
     expect_gt(error$checks$environmental.outside.support$normalized,error$budget)
     # Non-dyadic floating products are valid up to a measured enclosure.
     good<-b1_fixture(matrix(0,2,2),tcrossprod(R))
-    out<-predict(good,D)
+    out<-predict(good,D, coordinates = "environmental")
     expect_identical(out$diagnostics$precision$status,"passed_proposed_budget")
     expect_false(out$diagnostics$precision$allowed.bound$calibrated)
 })
@@ -467,7 +467,7 @@ test_that("B1-D preserves tiny, null, exact and zero-column leak cases", {
 test_that("B1-D keeps a valid B1-C map and offsets unchanged", {
     a<-b1_fixture(diag(c(4,1)),tcrossprod(c(.6,.8)))
     frozen<-serialize(a,NULL);D<-b1_data(c(2,3));zero<-b1_data(c(0,0))
-    r<-predict(a,D,reference=zero,type="displacement",offset="all")
+    r<-predict(a,D,reference=zero,type="displacement",offset="all", coordinates = "environmental")
     precision<-r$diagnostics$precision
     expect_identical(precision$status,"passed_proposed_budget")
     expect_false(precision$allowed.bound$calibrated)

@@ -50,44 +50,57 @@ eigenanalysis}. PLoS Genet. 2 :20.
 \code{\link{lfmm}}
 }
 \examples{
-# Creation of the genotype file "genotypes.lfmm"
-# with 1000 SNPs for 165 individuals.
-data("tutorial")
-write.lfmm(tutorial.R,"genotypes.lfmm")
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-main_tracyWidom-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-#################
-# Perform a PCA #
-#################
+    # Creation of the genotype file "genotypes.lfmm"
+    # with 1000 SNPs for 165 individuals.
+    data("tutorial", envir = environment())
+    write.lfmm(tutorial.R,"genotypes.lfmm")
 
-# run of PCA
-# Available     options, K (the number of PCs calculated), 
-#               center and scale. 
-# Creation of   genotypes.pcaProject - the pcaProject object.
-#               a directory genotypes.pca containing:
-# Create files: genotypes.eigenvalues - eigenvalues,    
-#               genotypes.eigenvectors - eigenvectors,
-#               genotypes.sdev - standard deviations,
-#               genotypes.projections - projections,
-# Create a pcaProject object: pc.
-pc = pca("genotypes.lfmm", scale = TRUE)
+    #################
+    # Perform a PCA #
+    #################
 
-#############################
-# Perform Tracy-Widom tests #
-#############################
+    # run of PCA
+    # Available     options, K (the number of PCs calculated),
+    #               center and scale.
+    # Creation of   genotypes.pcaProject - the pcaProject object.
+    #               a directory genotypes.pca containing:
+    # Create files: genotypes.eigenvalues - eigenvalues,
+    #               genotypes.eigenvectors - eigenvectors,
+    #               genotypes.sdev - standard deviations,
+    #               genotypes.projections - projections,
+    # Create a pcaProject object: pc.
+    pc = pca("genotypes.lfmm", scale = TRUE)
 
-# Perfom Tracy-Widom tests on all eigenvalues.
-# Create file:  genotypes.tracyWidom - tracy-widom test information, 
-#               in the directory genotypes.pca/.
-tw = tracy.widom(pc)
+    #############################
+    # Perform Tracy-Widom tests #
+    #############################
 
-# Plot the percentage of variance explained by each component.
-plot(tw$percentage)
+    # Perfom Tracy-Widom tests on all eigenvalues.
+    # Create file:  genotypes.tracyWidom - tracy-widom test information,
+    #               in the directory genotypes.pca/.
+    tw = tracy.widom(pc)
 
-# Display the p-values for the Tracy-Widom tests. 
-tw$pvalues
+    # Plot the percentage of variance explained by each component.
+    plot(tw$percentage)
 
-# remove pca Project
-remove.pcaProject("genotypes.pcaProject")
+    # Display the p-values for the Tracy-Widom tests.
+    print(tw$pvalues)
+
+    # remove pca Project
+    remove.pcaProject("genotypes.pcaProject")
+    invisible(NULL)
+})()
 }
 
 

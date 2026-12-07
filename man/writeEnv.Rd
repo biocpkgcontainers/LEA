@@ -36,17 +36,30 @@ Write a file in the \code{\link{env}} format.
 \code{\link{lfmm}}
 }
 \examples{
-# Creation of an environmental matrix C 
-# containing 2 environmental variables for 3 individuals.
-# C contains one line for each individual and one column for each variable.
-C = matrix(runif(6), ncol=2, nrow=3)
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-writeEnv-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# Write C in a file called "tuto.env".
-# Create file:    "tuto.env".
-write.env(C,"tuto.env")
+    # Creation of an environmental matrix C
+    # containing 2 environmental variables for 3 individuals.
+    # C contains one line for each individual and one column for each variable.
+    C = matrix(runif(6), ncol=2, nrow=3)
 
-# Read the file "tuto.env".
-C = read.env("tuto.env")
+    # Write C in a file called "tuto.env".
+    # Create file:    "tuto.env".
+    write.env(C,"tuto.env")
+
+    # Read the file "tuto.env".
+    C = read.env("tuto.env")
+    invisible(NULL)
+})()
 }
 
 

@@ -31,30 +31,44 @@ a character string containing a path to the output of \code{\link{lfmm}}.
 \code{\link{lfmm}}
 }
 \examples{
-### Example of analyses using lfmm ###
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-readZscore-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-data("tutorial")
-# creation of the genotype file, genotypes.lfmm.
-# It contains 400 SNPs for 50 individuals.
-write.lfmm(tutorial.R, "genotypes.lfmm")
-# creation of the environment file, gradient.env.
-# It contains 1 environmental variable for 40 individuals.
-write.env(tutorial.C, "gradients.env")
+    # For new analyses, use lfmm2() and lfmm2.test().
+    ### Example of analyses using lfmm ###
 
-################
-# runs of lfmm #
-################
+    data("tutorial", envir = environment())
+    # creation of the genotype file, genotypes.lfmm.
+    # It contains 400 SNPs for 50 individuals.
+    write.lfmm(tutorial.R, "genotypes.lfmm")
+    # creation of the environment file, gradient.env.
+    # It contains 1 environmental variable for 50 individuals.
+    write.env(tutorial.C, "gradients.env")
 
-# main options, K: (the number of latent factors), 
-#           CPU: the number of CPUs.
+    ################
+    # runs of lfmm #
+    ################
 
-# Toy runs with K = 3 and 2 repetitions.
-# around 15 seconds per run.
-project = NULL
-project = lfmm("genotypes.lfmm", "gradients.env", K = 3,
-        iterations = 6000, burnin = 3000, project = "new")
+    # main options, K: (the number of latent factors),
+    #           CPU: the number of CPUs.
 
-res = read.zscore("./genotypes_gradients.lfmm/K3/run1/genotypes_r1_s1.3.zscore")
+    # One toy run with K = 3.
+    # Short illustrative runs; no convergence or inferential reliability is claimed.
+    project = NULL
+    project = lfmm("genotypes.lfmm", "gradients.env", K = 3,
+            iterations = 6000, burnin = 3000, project = "new")
+
+    res = read.zscore("./genotypes_gradients.lfmm/K3/run1/genotypes_r1_s1.3.zscore")
+    invisible(NULL)
+})()
 }
 
 \keyword{read/write}

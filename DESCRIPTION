@@ -1,8 +1,6 @@
 Package: LEA
-Title: LEA: an R package for Landscape and Ecological Association
-        Studies
-Version: 3.27.0
-Date: 2025-11-3
+Title: Landscape and Ecological Association Studies
+Version: 3.27.1
 Authors@R: c(
     person("Eric", "Frichot",
            email = "eric.frichot@gmail.com",
@@ -17,24 +15,22 @@ Depends: R (>= 3.3.0), methods, stats, utils, graphics
 Suggests: knitr,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
-Description: LEA is an R package dedicated to population genomics, landscape genomics and
-        genotype-environment association tests. LEA can run analyses of
-        population structure and genome-wide tests for local adaptation, 
-        and also performs imputation of missing genotypes. 
-        The package includes statistical methods for estimating ancestry
-        coefficients from large genotypic matrices and for evaluating the
-        number of ancestral populations (snmf). It performs statistical 
-        tests using latent factor mixed models for identifying
-        genetic polymorphisms that exhibit association with
-        environmental gradients or phenotypic traits (lfmm2). 
-        In addition, LEA computes values of genetic offset statistics based 
-        on new or predicted environments (genetic.gap, genetic.offset). 
-        LEA is mainly based on optimized programs
-        that can scale with the dimensions of large data sets.
+Description: Provides methods for population and landscape genomics, including
+    ancestry estimation, genotype imputation and genotype-environment
+    association analysis. Latent factor mixed models (LFMM2) support
+    association tests with environmental predictors or phenotypic traits,
+    including multivariate tests and calibration. Spectral summaries of
+    genotype-environment associations describe their metric and effective
+    dimensionality. Adaptive genomic spaces represent environmentally
+    associated genetic variation and support projection of new environments
+    without refitting the reference model. Genomic offset statistics quantify
+    genetically weighted environmental displacements and provide a spectral
+    decomposition of contributions to mean genomic offset.
 License: GPL-3
-biocViews: Software, StatisticalMethod, Clustering, Regression
-URL: http://membres-timc.imag.fr/Olivier.Francois/lea.html
+biocViews: Software, StatisticalMethod, Clustering, Regression,
+    Genetics, GeneticVariability, GenomeWideAssociation
+URL: https://bioconductor.org/packages/LEA/,
+    http://membres-timc.imag.fr/Olivier.Francois/lea.html
 NeedsCompilation: yes
-Packaged: 2025-11-3 07:36:32 UTC; olivier
 VignetteBuilder: knitr
 RoxygenNote: 6.0.1

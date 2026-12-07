@@ -48,26 +48,39 @@ geno2lfmm(input.file, output.file = NULL, force = TRUE)
 \code{\link{write.geno}}
 }
 \examples{
-# Creation of a file called "genotypes.geno" in the working directory
-# with 400 SNPs for 50 individuals.
-data("tutorial")
-write.geno(tutorial.R, "genotypes.geno")
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-geno2lfmm-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# Conversion    from the geno format ("genotypes.geno") 
-#               to the lfmm format ("genotypes.lfmm").
-# By default,   the name of the output file is the same name 
-#               as the input file with a .lfmm extension.
-# Create file:  "genotypes.lfmm".
-output = geno2lfmm("genotypes.geno")
+    # Creation of a file called "genotypes.geno" in the working directory
+    # with 400 SNPs for 50 individuals.
+    data("tutorial", envir = environment())
+    write.geno(tutorial.R, "genotypes.geno")
 
-# Conversion    from the geno format ("genotypes.geno") 
-#               to the lfmm format with the output file called "plop.lfmm".
-# Create file:  "plop.lfmm".
-output = geno2lfmm("genotypes.geno", "plop.lfmm")
+    # Conversion    from the geno format ("genotypes.geno")
+    #               to the lfmm format ("genotypes.lfmm").
+    # By default,   the name of the output file is the same name
+    #               as the input file with a .lfmm extension.
+    # Create file:  "genotypes.lfmm".
+    output = geno2lfmm("genotypes.geno")
 
-# As force = false and the file "genotypes.lfmm" already exists,
-# nothing happens.
-output = geno2lfmm("genotypes.geno", force = FALSE)
+    # Conversion    from the geno format ("genotypes.geno")
+    #               to the lfmm format with the output file called "plop.lfmm".
+    # Create file:  "plop.lfmm".
+    output = geno2lfmm("genotypes.geno", "plop.lfmm")
+
+    # As force = false and the file "genotypes.lfmm" already exists,
+    # nothing happens.
+    output = geno2lfmm("genotypes.geno", force = FALSE)
+    invisible(NULL)
+})()
 }
 
 

@@ -110,3 +110,7 @@ S3method(predict, adaptive.space)
 S3method(print, adaptive.space)
 S3method(summary, adaptive.space)
 S3method(print, summary.adaptive.space)
+
+S3method(print, genetic.offset)
+S3method(summary, genetic.offset)
+S3method(print, summary.genetic.offset)

@@ -47,27 +47,39 @@ ancestrymap2geno(input.file, output.file = NULL, force = TRUE)
 \code{\link{lfmm2geno}}
 }
 \examples{
-# Creation of of file called "example.ancestrymap"
-# a file containing 4 SNPs for 3 individuals.
-data("example_ancestrymap")
-write.table(example_ancestrymap,"example.ancestrymap",
-col.names = FALSE, row.names = FALSE, quote = FALSE)
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-ancestrymap2geno-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# Conversion    from the ancestrymap format ("example.ancestrymap") 
-#               to the geno format ("example.geno"). 
-# By default,   the name of the output file is the same name
-#               as the input file with a .geno extension.
-# Create file:  "example.geno".
-output = ancestrymap2geno("example.ancestrymap")
+    # Creation of of file called "example.ancestrymap"
+    # a file containing 4 SNPs for 3 individuals.
+    data("example_ancestrymap", envir = environment())
+    write.table(example_ancestrymap,"example.ancestrymap",
+    col.names = FALSE, row.names = FALSE, quote = FALSE)
 
-# Conversion    from the ancestrymap format (example.ancestrymap) 
-#               to the geno format with the output file called plop.geno.
-# Create file:  "plop.geno".
-output = ancestrymap2geno("example.ancestrymap", "plop.geno")
+    # Conversion    from the ancestrymap format ("example.ancestrymap")
+    #               to the geno format ("example.geno").
+    # By default,   the name of the output file is the same name
+    #               as the input file with a .geno extension.
+    # Create file:  "example.geno".
+    output = ancestrymap2geno("example.ancestrymap")
 
-# As force = false and the file "example.geno" already exists,
-# nothing happens.
-output = ancestrymap2geno("example.ancestrymap", force = FALSE)
+    # Conversion    from the ancestrymap format (example.ancestrymap)
+    #               to the geno format with the output file called plop.geno.
+    # Create file:  "plop.geno".
+    output = ancestrymap2geno("example.ancestrymap", "plop.geno")
 
+    # As force = false and the file "example.geno" already exists,
+    # nothing happens.
+    output = ancestrymap2geno("example.ancestrymap", force = FALSE)
+    invisible(NULL)
+})()
 }
 \keyword{conversion}

@@ -39,31 +39,44 @@ ancestral populations.
 \code{\link{Q}}
 }
 \examples{
-### Example of analyses using snmf ###
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-crossEntropy-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# creation of a genotype file: genotypes.geno.
-# The data contains 400 SNPs for 50 individuals.
-data("tutorial")
-write.geno(tutorial.R, "genotypes.geno")
+    ### Example of analyses using snmf ###
 
-################
-# running snmf #
-################
+    # creation of a genotype file: genotypes.geno.
+    # The data contains 400 SNPs for 50 individuals.
+    data("tutorial", envir = environment())
+    write.geno(tutorial.R, "genotypes.geno")
 
-# Runs with K = 3 populations 
-# cross-entropy is computed for 2 runs.
-project = NULL
-project = snmf("genotypes.geno", 
-                K = 3, 
-                entropy = TRUE, 
-                repetitions = 2, 
-                project = "new")
+    ################
+    # running snmf #
+    ################
 
-# get the cross-entropy for all runs for K = 3 
-ce = cross.entropy(project, K = 3)
+    # Runs with K = 3 populations
+    # cross-entropy is computed for 2 runs.
+    project = NULL
+    project = snmf("genotypes.geno",
+                    K = 3,
+                    entropy = TRUE,
+                    repetitions = 2,
+                    project = "new")
 
-# get the cross-entropy for the 2nd run for K = 3
-ce = cross.entropy(project, K = 3, run = 2)
+    # get the cross-entropy for all runs for K = 3
+    ce = cross.entropy(project, K = 3)
+
+    # get the cross-entropy for the 2nd run for K = 3
+    ce = cross.entropy(project, K = 3, run = 2)
+    invisible(NULL)
+})()
 }
 
 

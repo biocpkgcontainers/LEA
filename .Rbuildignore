@@ -1,2 +1,6 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
+^ANCESTRYMAP_SECURITY_AUDIT\.md$
+^ANCESTRYMAP_SECURITY_FIX_REPORT\.md$
+^ANCESTRYMAP_SECURITY_REVIEW\.md$
+^dev-reports$

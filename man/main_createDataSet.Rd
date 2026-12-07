@@ -52,14 +52,27 @@ the \code{entropy} option.
 \code{\link{cross.entropy}}
 }
 \examples{
-# Creation of tuto.geno
-# A file containing 400 SNPs for 50 individuals.
-data("tutorial")
-write.geno(tutorial.R,"genotypes.geno")
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-main_createDataSet-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# Creation      of the masked data file
-# Create file:  "genotypes_I.geno"
-output = create.dataset("genotypes.geno")
+    # Creation of tuto.geno
+    # A file containing 400 SNPs for 50 individuals.
+    data("tutorial", envir = environment())
+    write.geno(tutorial.R,"genotypes.geno")
+
+    # Creation      of the masked data file
+    # Create file:  "genotypes_I.geno"
+    output = create.dataset("genotypes.geno")
+    invisible(NULL)
+})()
 }
 
 \keyword{snmf}

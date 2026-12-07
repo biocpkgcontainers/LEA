@@ -42,40 +42,53 @@ by rescaling the chi-squared test statistics using the \code{lambda} parameter.
 \code{\link{lfmm}}
 }
 \examples{
-### Example of analyses using lfmm ###
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-lfmm_pvalues-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-data("tutorial")
-# creation of a genotype file, "genotypes.lfmm".
-# The data contain 400 SNPs for 50 individuals.
-write.lfmm(tutorial.R, "genotypes.lfmm")
-# creation of an environmental variable file, "gradient.env".
-# The data contain one environmental variable measured for 50 individuals.
-write.env(tutorial.C, "gradients.env")
+    # For new analyses, use lfmm2() and lfmm2.test().
+    ### Example of analyses using lfmm ###
 
-################
-# lfmm runs    #
-################
+    data("tutorial", envir = environment())
+    # creation of a genotype file, "genotypes.lfmm".
+    # The data contain 400 SNPs for 50 individuals.
+    write.lfmm(tutorial.R, "genotypes.lfmm")
+    # creation of an environmental variable file, "gradient.env".
+    # The data contain one environmental variable measured for 50 individuals.
+    write.env(tutorial.C, "gradients.env")
 
-# main options, K: (the number of latent factors), 
-#           CPU: the number of CPUs.
+    ################
+    # lfmm runs    #
+    ################
 
-# runs with K = 3 and 2 repetitions.
-# around 15 seconds per run.
-project = NULL
-project = lfmm("genotypes.lfmm", "gradients.env", K = 3, repetitions = 2,
-    iterations = 6000, burnin = 3000, project = "new")
+    # main options, K: (the number of latent factors),
+    #           CPU: the number of CPUs.
 
-# get adjusted p-values using the genomic control method
-p = lfmm.pvalues(project, K = 3)
+    # runs with K = 3 and 2 repetitions.
+    # Short illustrative runs; no convergence or inferential reliability is claimed.
+    project = NULL
+    project = lfmm("genotypes.lfmm", "gradients.env", K = 3, repetitions = 2,
+        iterations = 6000, burnin = 3000, project = "new")
 
-hist(p$pvalues, col = "yellow3")
+    # get adjusted p-values using the genomic control method
+    p = lfmm.pvalues(project, K = 3)
 
-# get adjusted p-values using lambda = 0.6
-p = lfmm.pvalues(project, genomic.control = FALSE, 
-    lambda = 0.6, K = 3)
+    hist(p$pvalues, col = "yellow3")
 
-hist(p$pvalues, col = "yellow3")
+    # get adjusted p-values using lambda = 0.6
+    p = lfmm.pvalues(project, genomic.control = FALSE,
+        lambda = 0.6, K = 3)
 
+    hist(p$pvalues, col = "yellow3")
+    invisible(NULL)
+})()
 }
 
 

@@ -39,16 +39,29 @@ a genotypic matrix in the \code{lfmm} format.
 \code{\link{ped2lfmm}}
 }
 \examples{
-# Creation of a file called "genotypes.geno" in the working directory,
-# with 1000 SNPs for 165 individuals.
-data("tutorial")
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-writeLFMM-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# write R in a file called "genotypes.lfmm"
-# Create file:    "genotypes.lfmm".
-write.lfmm(tutorial.R,"genotypes.lfmm")
+    # Creation of a file called "genotypes.geno" in the working directory,
+    # with 1000 SNPs for 165 individuals.
+    data("tutorial", envir = environment())
 
-# read the file "genotypes.lfmm".
-R = read.lfmm("genotypes.lfmm")
+    # write R in a file called "genotypes.lfmm"
+    # Create file:    "genotypes.lfmm".
+    write.lfmm(tutorial.R,"genotypes.lfmm")
+
+    # read the file "genotypes.lfmm".
+    R = read.lfmm("genotypes.lfmm")
+    invisible(NULL)
+})()
 }
 
 

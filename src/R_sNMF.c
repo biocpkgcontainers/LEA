@@ -27,11 +27,13 @@
 #include "R_sNMF.h"
 
 void R_sNMF(char **R_genotype_file, int *R_K, double *R_alpha, double *R_tol,
-            double *R_percentage, int *R_iteration, long long *R_seed,
+            double *R_percentage, int *R_iteration, int *R_seed,
             int *R_ploidy, int *R_num_proc, char **R_input_file_Q,
             char **R_output_file_Q, char **R_output_file_G, int *I,
             double *all_ce, double *masked_ce, int *n, int *L)
 {
+        const int input_seed = *R_seed;
+
         // for random in R
         GetRNGstate();
 
@@ -41,7 +43,7 @@ void R_sNMF(char **R_genotype_file, int *R_K, double *R_alpha, double *R_tol,
         // init parameters
         init_param_snmf(param);
         param->K = *R_K;
-        param->seed = *R_seed;
+        param->seed = (long long)input_seed;
         param->maxiter = *R_iteration;
         param->num_thrd = *R_num_proc;
         param->tolerance = *R_tol;
@@ -50,7 +52,7 @@ void R_sNMF(char **R_genotype_file, int *R_K, double *R_alpha, double *R_tol,
         param->I = *I;
         param->m = *R_ploidy;
         // param->missing_data = R_;
-        param->seed = *R_seed;
+        param->seed = (long long)input_seed;
         strcpy(param->input_file, *R_genotype_file);
         strcpy(param->input_file_Q, *R_input_file_Q);
         strcpy(param->output_file_Q, *R_output_file_Q);
@@ -61,7 +63,7 @@ void R_sNMF(char **R_genotype_file, int *R_K, double *R_alpha, double *R_tol,
 
         *all_ce = param->all_ce;
         *masked_ce = param->masked_ce;
-        *R_seed = param->seed;
+        *R_seed = input_seed;
         *n = param->n;
         *L = param->L;
 

@@ -6,16 +6,22 @@
 The data set is composed of a genotypic matrix stored in a lfmm format (geno) containing 200 
 individuals genotyped at 510 SNPs, a matrix with 4 correlated environmental variables measured for each individual in the env format, and a matrix with the same 4 variables after environmental change (env.pred). 
 }
-\value{
+\format{
+A list named \code{offset_example} with three matrix components:
+\describe{
 \item{geno}{
-A matrix for 200 individuals at 510 SNPs (lfmm format).
+An integer matrix with 200 rows (individuals) and 510 columns (SNPs),
+in lfmm format.
 Diploid genotypes coded as 0, 1, or 2 copies of the reference allele.
 }
 \item{env}{
-A matrix with 4 correlated environmental variables measured for 200 genotyped individuals.
+A numeric matrix with 200 rows and 4 columns: correlated environmental
+variables measured for the genotyped individuals.
 }
 \item{env.pred}{
-A matrix with the same 4 variables predicted for the 200 individuals after environmental change.
+A numeric matrix with 200 rows and 4 columns: the same variables
+predicted for the same individuals after environmental change.
+}
 }
 }
 %\usage{offset_example}

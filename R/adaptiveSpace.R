@@ -57,7 +57,7 @@
     block <- max(1L, floor(1e6 / ncol(X)))
     for (first in seq.int(1L, nrow(X), by = block)) {
         last <- min(nrow(X), first + block - 1L)
-        chunk <- X[first:last, , drop = FALSE]
+        chunk <- X[seq.int(first, last), , drop = FALSE]
         if (!is.null(center)) chunk <- sweep(chunk, 2L, center, "-")
         Z <- sweep(chunk, 2L, scales, "/")
         if (any(chunk != 0 & Z == 0)) .adaptive_stop(label, ": normalization underflow.")
@@ -264,7 +264,7 @@
     R <- matrix(vector("list", d*d), d, d)
     for (i in seq_len(d)) for (j in seq_len(d))
         R[[i,j]] <- .adaptive_binary(C[i,j], -powers[i]-powers[j], label)
-    F <- matrix(0, d, d)
+    metric.factor <- matrix(0, d, d)
     remaining <- seq_len(d); rows <- 0L; negative <- 0
     denominator <- 1
     bound <- max(tol$psd, 32 * .Machine$double.eps * d) * max(diagonal / scales^2)
@@ -286,9 +286,9 @@
         if (sum(pivot) <= 0) break
         rows <- rows + 1L
         root <- sqrt(sum(pivot))
-        F[rows,p] <- root
+        metric.factor[rows,p] <- root
         others <- setdiff(remaining, p)
-        for (j in others) F[rows,j] <- sum(.adaptive_divide(R[[p,j]], numerator, label)) * root
+        for (j in others) metric.factor[rows,j] <- sum(.adaptive_divide(R[[p,j]], numerator, label)) * root
         for (i in others) for (j in others[others >= i]) {
             # Bareiss: the quotient is a dyadic minor, so division must finish
             # exactly. No rounded quotient enters a later pivot decision.
@@ -302,24 +302,24 @@
     }
     if (negative > bound)
         .adaptive_stop(label, ": PSD factorization is unresolved at numerical precision.")
-    F <- F[seq_len(rows), , drop = FALSE]
-    if (rows) for (j in seq_len(d)) F[,j] <- .adaptive_binary(F[,j], powers[j], label)
-    residual <- max(abs(crossprod(sweep(F, 2L, scales, "/")) -
+    metric.factor <- metric.factor[seq_len(rows), , drop = FALSE]
+    if (rows) for (j in seq_len(d)) metric.factor[,j] <- .adaptive_binary(metric.factor[,j], powers[j], label)
+    residual <- max(abs(crossprod(sweep(metric.factor, 2L, scales, "/")) -
         C / outer(scales, scales)))
     if (!is.finite(residual) || residual > bound)
         .adaptive_stop(label, ": PSD factorization is unresolved at numerical precision.")
-    list(factor = F, diagnostics = list(rows = rows,
+    list(factor = metric.factor, diagnostics = list(rows = rows,
         correlation.residual = residual, correlation.error.bound = bound,
         negative.pivot.correction = negative))
 }
 
 # Residual entries are expansions of the *original* entries minus Gram entries.
 # Thus the certificate detects both partial and total loss after weighting.
-.adaptive_factor_error <- function(C, F, label) {
+.adaptive_factor_error <- function(C, metric.factor, label) {
     d <- nrow(C)
     E <- matrix(vector("list", d*d), d, d)
     for (i in seq_len(d)) for (j in seq_len(d))
-        E[[i,j]] <- .adaptive_expansion(c(C[i,j], -.adaptive_products(F[,i], F[,j], label)))
+        E[[i,j]] <- .adaptive_expansion(c(C[i,j], -.adaptive_products(metric.factor[,i], metric.factor[,j], label)))
     E
 }
 .adaptive_em <- function(A, B, label) {

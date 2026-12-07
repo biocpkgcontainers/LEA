@@ -1,5 +1,5 @@
 offset_example
-tutorial
+tutorial: tutorial.C tutorial.R
 example_ancestrymap
 example_lfmm
 example_ped

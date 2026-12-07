@@ -80,32 +80,44 @@ and Efficient Estimation of Individual Ancestry Coefficients}. Genetics, 194(4)
 : 973--983.
 }
 \examples{
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-main_crossEntropyEstimation-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# Creation of tuto.geno
-# A file containing 400 SNPs for 50 individuals.
-data("tutorial")
-write.geno(tutorial.R,"genotypes.geno")
+    # Creation of tuto.geno
+    # A file containing 400 SNPs for 50 individuals.
+    data("tutorial", envir = environment())
+    write.geno(tutorial.R,"genotypes.geno")
 
-# The following command are equivalent with 
-# project = snmf("genotypes.geno", entropy = TRUE, K = 3)
-# cross.entropy(project)
+    # The following command are equivalent with
+    # project = snmf("genotypes.geno", entropy = TRUE, K = 3)
+    # cross.entropy(project)
 
-# Creation      of the masked data file
-# Create file:  "genotypes_I.geno"
-output = create.dataset("genotypes.geno")
+    # Creation      of the masked data file
+    # Create file:  "genotypes_I.geno"
+    output = create.dataset("genotypes.geno")
 
-# run of snmf with genotypes_I.geno and K = 3
-project = snmf("genotypes_I.geno", K = 3, project = "new")
+    # run of snmf with genotypes_I.geno and K = 3
+    project = snmf("genotypes_I.geno", K = 3, project = "new")
 
-# calculate the cross-entropy
-res = cross.entropy.estimation("genotypes.geno", K = 3, "genotypes_I.geno",
-    "./genotypes_I.snmf/K3/run1/genotypes_I_r1.3.Q", 
-    "./genotypes_I.snmf/K3/run1/genotypes_I_r1.3.G")
+    # calculate the cross-entropy
+    res = cross.entropy.estimation("genotypes.geno", K = 3, "genotypes_I.geno",
+        "./genotypes_I.snmf/K3/run1/genotypes_I_r1.3.Q",
+        "./genotypes_I.snmf/K3/run1/genotypes_I_r1.3.G")
 
-# get the result
-res$masked.ce
-res$all.ce
+    # get the result
+    print(res$masked.ce)
+    print(res$all.ce)
 
-#remove project
-remove.snmfProject("genotypes_I.snmfProject")
+    #remove project
+    remove.snmfProject("genotypes_I.snmfProject")
+    invisible(NULL)
+})()
 }

@@ -35,16 +35,29 @@ column for each SNP.
 \code{\link{vcf2geno}}
 }
 \examples{
-# tutorial contains a matrix of genotypes R with 1000 SNPs for 165 individuals.
-# and a matrix with an environmental variable C.
-data("tutorial")
+(function() {
+    # All generated files belong to this example's newly created directory.
+    example.dir <- tempfile("LEA-readGeno-")
+    if (!dir.create(example.dir)) stop("Cannot create example directory")
+    old.wd <- getwd()
+    on.exit({
+        setwd(old.wd)
+        unlink(example.dir, recursive = TRUE)
+    }, add = TRUE)
+    setwd(example.dir)
 
-# Write R in a file called "genotypes.geno".
-# Create file:    "genotypes.geno".
-write.geno(tutorial.R,"genotypes.geno")
+    # tutorial contains 400 SNPs for 50 individuals.
+    # One environmental predictor for 50 individuals.
+    data("tutorial", envir = environment())
 
-# Read the file "genotypes.geno".
-R = read.geno("genotypes.geno")
+    # Write R in a file called "genotypes.geno".
+    # Create file:    "genotypes.geno".
+    write.geno(tutorial.R,"genotypes.geno")
+
+    # Read the file "genotypes.geno".
+    R = read.geno("genotypes.geno")
+    invisible(NULL)
+})()
 }
 
 

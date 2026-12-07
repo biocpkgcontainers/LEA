@@ -50,7 +50,7 @@ test_that("lot 1 registers GEA prediction and rejects later branches explicitly"
     expect_error(predict(a, X, metric = "other"), "arg")
     expect_error(predict(a, X, metric = "gea", coordinates = "other"), "arg")
     expect_error(predict(a, X, metric = "gea", type = "other"), "arg")
-    r <- predict(a, X, metric = "gea")
+    r <- predict(a, X, metric = "gea", coordinates = "environmental")
     expect_null(r$offsets)
     expect_identical(r$diagnostics$precision$status, "passed_proposed_budget")
     expect_false(r$diagnostics$offsets$available)
@@ -62,7 +62,7 @@ test_that("lot 1 GEA scores match analytical maps and direct genomic distances",
     a <- lot1_space(mu = c(1,-2))
     X <- lot1_matrix(c(2,4,1,3)); rownames(X) <- c("a","b")
     centered <- sweep(X, 2, c(1,-2), "-")
-    r <- predict(a, X[,2:1,drop=FALSE], metric = "gea")
+    r <- predict(a, X[,2:1,drop=FALSE], metric = "gea", coordinates = "environmental")
     expect_equal(unname(r$scores), unname(centered), tolerance = 1e-13)
     expect_identical(rownames(r$scores), c("a","b"))
     expect_identical(colnames(r$scores), c("GEA1","GEA2"))
@@ -82,7 +82,7 @@ test_that("lot 1 GEA scores match analytical maps and direct genomic distances",
 test_that("lot 1 axes retain dimensions, requested order and small positive modes", {
     a <- lot1_space(threshold = .5)
     X <- lot1_matrix(c(3,4))
-    r <- predict(a, X, metric = "gea", axes = c(2,1))
+    r <- predict(a, X, metric = "gea", axes = c(2,1), coordinates = "environmental")
     expect_identical(dim(r$scores), c(1L,2L))
     expect_equal(unname(r$scores), matrix(c(4,3),1))
     expect_identical(colnames(r$scores), c("GEA2","GEA1"))
@@ -92,8 +92,8 @@ test_that("lot 1 axes retain dimensions, requested order and small positive mode
     expect_identical(dim(one$loadings), c(2L,1L))
     expect_equal(one$spectrum$proportion.selected, .2, tolerance = 1e-13)
     a2 <- lot1_space(threshold = 1)
-    expect_identical(predict(a, X, metric = "gea")$scores,
-                     predict(a2, X, metric = "gea")$scores)
+    expect_identical(predict(a, X, metric = "gea", coordinates = "environmental")$scores,
+                     predict(a2, X, metric = "gea", coordinates = "environmental")$scores)
     weak <- lot1_space(B = diag(c(1,1e-8)), threshold = .5)
     expect_equal(weak$gea$rank, 1L)
     w <- predict(weak, X, metric = "gea", coordinates = "genetic")
@@ -109,7 +109,7 @@ test_that("lot 1 displacements allow missing means and single or paired referenc
     X <- lot1_matrix(c(3,5,4,7)); rownames(X) <- c("left","right")
     ref <- lot1_matrix(c(1,2))
     expect_error(predict(a, X, metric = "gea"), "fitted mean")
-    r <- predict(a, X, metric = "gea", type = "displacement", reference = ref)
+    r <- predict(a, X, metric = "gea", type = "displacement", reference = ref, coordinates = "environmental")
     expected <- sweep(X, 2, c(1,2), "-")
     expect_equal(unname(r$scores), unname(expected), tolerance = 1e-13)
     expect_identical(rownames(r$scores), rownames(X))
@@ -118,7 +118,7 @@ test_that("lot 1 displacements allow missing means and single or paired referenc
     independent <- rowSums((expected %*% diag(c(2,1)))^2)/2
     expect_equal(unname(rowSums(g$scores^2)), unname(independent), tolerance = 1e-13)
     paired <- lot1_matrix(c(1,3,2,4))
-    p <- predict(a, X, metric = "gea", type = "displacement", reference = paired[,2:1])
+    p <- predict(a, X, metric = "gea", type = "displacement", reference = paired[,2:1], coordinates = "environmental")
     expect_equal(unname(p$scores), unname(X-paired), tolerance = 1e-13)
     expect_error(predict(a, X, metric = "gea", type = "displacement"), "reference is required")
     expect_error(predict(a, X, metric = "gea", reference = ref), "must be NULL")
@@ -129,14 +129,14 @@ test_that("lot 1 displacements allow missing means and single or paired referenc
 test_that("lot 1 formula preparation transforms endpoints without fit constraints", {
     a <- lot1_formula_space()
     raw <- data.frame(water = 36, unused = 0, rain = 2, temp = exp(2))
-    r <- predict(a, raw, metric = "gea")
+    r <- predict(a, raw, metric = "gea", coordinates = "environmental")
     features <- c(2,4,6)
     expect_identical(dim(r$scores), c(1L,3L))
     expect_equal(unname(r$scores), matrix(features-a$reference$mean,1), tolerance = 1e-13)
     repeated <- raw[rep(1L,2),]
     expect_identical(dim(predict(a, repeated, metric = "gea")$scores), c(2L,3L))
     ref <- data.frame(temp = exp(1), rain = 1, water = 25)
-    d <- predict(a, raw, metric = "gea", type = "displacement", reference = ref)
+    d <- predict(a, raw, metric = "gea", type = "displacement", reference = ref, coordinates = "environmental")
     expect_equal(unname(d$scores), matrix(c(1,3,1),1), tolerance = 1e-13)
     expect_false(isTRUE(all.equal(unname(d$scores[1,2]), (raw$rain-ref$rain)^2)))
     g <- predict(a, raw, metric = "gea", type = "displacement", reference = ref,
@@ -220,7 +220,7 @@ test_that("lot 1 protects representability and leaves caller objects and RNG unc
     expect_identical(exists(".Random.seed",envir=.GlobalEnv,inherits=FALSE),has.rng)
     if(has.rng) expect_identical(get(".Random.seed",envir=.GlobalEnv),rng)
     cache <- lot1_space(); retained <- lot1_space(retained=TRUE)
-    expect_identical(predict(cache,X,metric="gea"),predict(retained,X,metric="gea"))
+    expect_identical(predict(cache,X,metric="gea", coordinates = "environmental"),predict(retained,X,metric="gea", coordinates = "environmental"))
 })
 
 test_that("lot 2 full whitening follows retained axes and the genomic metric", {
@@ -230,7 +230,7 @@ test_that("lot 2 full whitening follows retained axes and the genomic metric", {
     a <- lot1_space(B=B, covariance=Sigma, mu=c(1,-2), metric="both")
     X <- lot1_matrix(c(3,4,5,7)); rownames(X) <- c("a","b")
     before <- serialize(list(a,X),NULL)
-    t <- predict(a,X)
+    t <- predict(a,X, coordinates = "environmental")
     g <- predict(a,X,coordinates="genetic")
     expect_identical(t$axis.system,"genomic.pca")
     expect_identical(t$axes,1:2)
@@ -245,10 +245,10 @@ test_that("lot 2 full whitening follows retained axes and the genomic metric", {
     expect_identical(rownames(g$scores),rownames(X))
     expect_identical(colnames(g$scores),colnames(a$genomic.pca$vectors))
     expect_identical(serialize(list(a,X),NULL),before)
-    one <- predict(a,X[1,,drop=FALSE],axes=2)
+    one <- predict(a,X[1,,drop=FALSE],axes=2, coordinates = "environmental")
     expect_identical(dim(one$scores),c(1L,1L))
     expect_equal(one$scores,t$scores[1,2,drop=FALSE])
-    expect_equal(predict(a,X,axes=c(2,1))$scores,t$scores[,2:1,drop=FALSE])
+    expect_equal(predict(a,X,axes=c(2,1), coordinates = "environmental")$scores,t$scores[,2:1,drop=FALSE])
     expect_error(predict(a,X,axes=integer()),"axes")
     expect_identical(g$diagnostics$precision$status,"passed_proposed_budget")
     expect_null(g$offsets)
@@ -271,12 +271,12 @@ test_that("lot 2 weighted training scores agree with independent PCA of H", {
     }
     expect_equal(g$spectrum$eigenvalues.system,independent$d[1:2]^2/(nrow(X)-1),tolerance=1e-11)
     expect_equal(unname(cov(g$scores)),diag(g$spectrum$eigenvalues.system),tolerance=1e-11)
-    environmental <- predict(a,X)
+    environmental <- predict(a,X, coordinates = "environmental")
     expect_equal(unname(cov(environmental$scores)),diag(2),tolerance=1e-11)
     # Whitening stays frozen even for a single new row or a constant batch.
-    expect_equal(predict(a,X[1,,drop=FALSE])$scores,environmental$scores[1,,drop=FALSE])
+    expect_equal(predict(a,X[1,,drop=FALSE], coordinates = "environmental")$scores,environmental$scores[1,,drop=FALSE])
     repeated <- X[rep(1,3),,drop=FALSE]
-    expect_equal(unname(predict(a,repeated)$scores),unname(environmental$scores[rep(1,3),,drop=FALSE]))
+    expect_equal(unname(predict(a,repeated, coordinates = "environmental")$scores),unname(environmental$scores[rep(1,3),,drop=FALSE]))
 })
 
 test_that("lot 2 reduced support has its own metric, axes and PCA", {
@@ -285,7 +285,7 @@ test_that("lot 2 reduced support has its own metric, axes and PCA", {
     a <- lot1_space(B=B,covariance=Sigma,metric="both")
     X <- lot1_matrix(c(2,-2,0,0,0, 0,0,0,0,0))
     g <- predict(a,X,coordinates="genetic")
-    t <- predict(a,X)
+    t <- predict(a,X, coordinates = "environmental")
     Pi <- diag(c(1,0))
     expect_identical(g$axis.system,"genomic.pca.supported")
     expect_identical(dim(g$scores),c(5L,1L))
@@ -319,7 +319,7 @@ test_that("lot 2 null genetic modes and zero support retain matrix conventions",
     for(Sigma in list(diag(2),diag(c(4,0)))) {
         a <- lot1_space(B=matrix(0,3,2),covariance=Sigma,metric="genomic.pca")
         g <- predict(a,X,coordinates="genetic")
-        t <- predict(a,X)
+        t <- predict(a,X, coordinates = "environmental")
         expect_true(all(g$scores==0))
         expect_true(any(t$scores!=0))
         expect_true(all(is.na(g$spectrum$proportion.system)))
@@ -342,11 +342,11 @@ test_that("lot 2 null genetic modes and zero support retain matrix conventions",
     }
     expect_identical(serialize(a,NULL),before)
     a <- lot1_space(B=matrix(3,1),mu=2,covariance=matrix(4),metric="genomic.pca")
-    expect_equal(unname(predict(a,lot1_matrix(4,1))$scores),matrix(1,1))
+    expect_equal(unname(predict(a,lot1_matrix(4,1), coordinates = "environmental")$scores),matrix(1,1))
     expect_equal(unname(predict(a,lot1_matrix(4,1),coordinates="genetic")$scores),matrix(6,1))
     # An environmental axis is meaningful even with a zero genetic weight.
     a <- lot1_space(B=diag(c(1,0)),metric="genomic.pca")
-    t <- predict(a,X); g <- predict(a,X,coordinates="genetic")
+    t <- predict(a,X, coordinates = "environmental"); g <- predict(a,X,coordinates="genetic")
     expect_equal(unname(tcrossprod(t$loadings)),diag(2),tolerance=1e-12)
     expect_equal(unname(g$scores[1,2]),0)
 })
@@ -424,7 +424,7 @@ test_that("lot 2 formula, historical, tiny weights and validation paths are expl
     tiny <- lot1_space(B=matrix(1,1),covariance=matrix(1e-240),metric="genomic.pca")
     tiny.g <- predict(tiny,lot1_matrix(1e-120,1),coordinates="genetic")
     expect_equal(unname(tiny.g$scores)/1e-120,matrix(1,1),tolerance=1e-11)
-    expect_equal(unname(predict(tiny,lot1_matrix(1e-120,1))$scores),matrix(1,1),tolerance=1e-11)
+    expect_equal(unname(predict(tiny,lot1_matrix(1e-120,1), coordinates = "environmental")$scores),matrix(1,1),tolerance=1e-11)
     # Exactly orthogonal and nearly orthogonal dyadic PSD supports.
     for(delta in c(0,2^-20)) {
         B <- matrix(c(1,-1+delta),1)
@@ -435,7 +435,7 @@ test_that("lot 2 formula, historical, tiny weights and validation paths are expl
             expect_equal(sum(scores^2)/delta^2,1,tolerance=1e-10)
     }
     expect_error(predict(a,lot1_matrix(c(1,1)),offset="all"),"offset.*scores")
-    expect_identical(predict(unserialize(serialize(a,NULL)),lot1_matrix(c(1,1))),predict(a,lot1_matrix(c(1,1))))
+    expect_identical(predict(unserialize(serialize(a,NULL)),lot1_matrix(c(1,1)), coordinates = "environmental"),predict(a,lot1_matrix(c(1,1)), coordinates = "environmental"))
 })
 
 test_that("lot 2 rotated supported axes satisfy independent reduced eigen equations", {
@@ -444,7 +444,7 @@ test_that("lot 2 rotated supported axes satisfy independent reduced eigen equati
     B <- rbind(c(2,1,-1),c(1,-1,3),c(0,2,1))
     a <- lot1_space(B=B,covariance=Sigma,metric="both")
     X <- lot1_matrix(1:6,3)
-    t <- predict(a,X)
+    t <- predict(a,X, coordinates = "environmental")
     g <- predict(a,X,coordinates="genetic")
     Pi <- tcrossprod(R)
     C <- crossprod(B)/3
@@ -517,7 +517,7 @@ test_that("lot 3 S1 and S2 preserve the signed out-of-support decomposition", {
     a <- lot1_space(B=matrix(c(1,-1),1),covariance=diag(c(1,0)),metric="both")
     ref <- lot1_matrix(c(0,0))
     for(metric in c("gea","genomic.pca")) {
-        s1 <- predict(a,lot1_matrix(c(1,1)),metric=metric,type="displacement",reference=ref,offset="all")
+        s1 <- predict(a,lot1_matrix(c(1,1)),metric=metric,type="displacement",reference=ref,offset="all", coordinates = "environmental")
         expect_equal(s1$offsets$full,0,tolerance=1e-13)
         expect_equal(s1$offsets$support,1,tolerance=1e-13)
         expect_equal(s1$diagnostics$decomposition$perp,1,tolerance=1e-13)
@@ -526,7 +526,7 @@ test_that("lot 3 S1 and S2 preserve the signed out-of-support decomposition", {
         expect_lt(s1$offsets$full-s1$offsets$support,0)
         expect_identical(names(s1$offsets),c("full","support","selected"))
         expect_identical(names(s1$diagnostics$decomposition),c("perp","cross"))
-        s2 <- predict(a,lot1_matrix(c(0,1)),metric=metric,type="displacement",reference=ref,offset="all")
+        s2 <- predict(a,lot1_matrix(c(0,1)),metric=metric,type="displacement",reference=ref,offset="all", coordinates = "environmental")
         expect_equal(s2$offsets$full,1,tolerance=1e-13)
         expect_equal(s2$offsets$support,0,tolerance=1e-13)
         expect_equal(s2$diagnostics$decomposition$perp,1,tolerance=1e-13)
@@ -538,7 +538,7 @@ test_that("lot 3 S1 and S2 preserve the signed out-of-support decomposition", {
     # GEA-only objects derive support diagnostics without adding a PCA eigensystem.
     gea <- lot1_space(B=matrix(c(1,-1),1),covariance=diag(c(1,0)))
     before <- serialize(gea,NULL)
-    r <- predict(gea,lot1_matrix(c(1,1)),metric="gea",type="displacement",reference=ref,offset="support")
+    r <- predict(gea,lot1_matrix(c(1,1)),metric="gea",type="displacement",reference=ref,offset="support", coordinates = "environmental")
     expect_identical(names(r$offsets),"support")
     expect_equal(r$offsets$support,1,tolerance=1e-13)
     expect_identical(r$diagnostics$support$rank,1L)
@@ -550,7 +550,7 @@ test_that("lot 3 S1 and S2 preserve the signed out-of-support decomposition", {
 test_that("lot 3 S4 endpoints and displacement have distinct geometric diagnostics", {
     a <- lot1_space(covariance=diag(c(4,0)),mu=c(10,20),metric="both")
     X <- lot1_matrix(c(13,15,25,25)); ref <- lot1_matrix(c(11,25))
-    r <- predict(a,X,type="displacement",reference=ref,offset="all")
+    r <- predict(a,X,type="displacement",reference=ref,offset="all", coordinates = "environmental")
     out <- r$diagnostics$outside.support
     expect_identical(unname(out$newdata$outside.support),c(TRUE,TRUE))
     expect_identical(unname(out$reference$outside.support),c(TRUE,TRUE))
@@ -562,7 +562,7 @@ test_that("lot 3 S4 endpoints and displacement have distinct geometric diagnosti
     expect_equal(r$offsets$full,r$offsets$support,tolerance=1e-13)
     expect_equal(r$diagnostics$decomposition$perp,c(0,0),tolerance=1e-13)
     expect_equal(r$diagnostics$decomposition$cross,c(0,0),tolerance=1e-13)
-    absolute <- predict(a,X)$diagnostics$outside.support
+    absolute <- predict(a,X, coordinates = "environmental")$diagnostics$outside.support
     expect_null(absolute$reference)
     expect_null(absolute$displacement)
     expect_identical(absolute$reasons$reference,"not_requested")
@@ -576,7 +576,7 @@ test_that("lot 3 selected offsets stay weighted and obey the available system", 
         a <- lot1_space(B=B,covariance=Sigma,metric="both")
         X <- lot1_matrix(c(2,3)); ref <- lot1_matrix(c(0,0))
         for(metric in c("gea","genomic.pca")) {
-            all <- predict(a,X,metric=metric,type="displacement",reference=ref,offset="all")
+            all <- predict(a,X,metric=metric,type="displacement",reference=ref,offset="all", coordinates = "environmental")
             target <- if(all$axis.system=="genomic.pca.supported") all$offsets$support else all$offsets$full
             expect_equal(all$offsets$selected,target,tolerance=1e-12)
             expect_true(all(vapply(all$offsets,function(x) all(x>=0),logical(1))))
@@ -588,7 +588,7 @@ test_that("lot 3 selected offsets stay weighted and obey the available system", 
                     expect_equal(one$offsets$full,all$offsets$full,tolerance=1e-12)
                     expect_lte(one$offsets$selected,target+1e-12)
                 }
-                reverse <- predict(a,X,metric=metric,type="displacement",reference=ref,axes=rev(all$axes),offset="all")
+                reverse <- predict(a,X,metric=metric,type="displacement",reference=ref,axes=rev(all$axes),offset="all", coordinates = "environmental")
                 expect_equal(reverse$offsets,all$offsets,tolerance=1e-12)
             } else {
                 expect_identical(dim(all$scores),c(1L,0L))
@@ -604,7 +604,7 @@ test_that("lot 3 historical missing diagnostics are explicit NULL values", {
     a <- lot1_space(moments=FALSE)
     X <- lot1_matrix(c(2,3)); ref <- lot1_matrix(c(1,1))
     for(choice in c("full","selected")) {
-        r <- predict(a,X,metric="gea",type="displacement",reference=ref,offset=choice)
+        r <- predict(a,X,metric="gea",type="displacement",reference=ref,offset=choice, coordinates = "environmental")
         expect_equal(r$offsets[[choice]],4,tolerance=1e-13)
         expect_false(r$diagnostics$support$available)
         expect_identical(r$diagnostics$support$reason,"no_reference")
@@ -620,7 +620,7 @@ test_that("lot 3 historical missing diagnostics are explicit NULL values", {
         expect_error(predict(a,X,metric="gea",type="displacement",reference=ref,offset=choice),"reference covariance")
     # An incomplete historical reference may have covariance but no mean.
     a <- lot1_space(); a$reference$available <- FALSE; a$reference["mean"] <- list(NULL)
-    r <- predict(a,X,metric="gea",type="displacement",reference=ref,offset="all")
+    r <- predict(a,X,metric="gea",type="displacement",reference=ref,offset="all", coordinates = "environmental")
     expect_null(r$diagnostics$outside.support$newdata)
     expect_null(r$diagnostics$outside.support$reference)
     expect_identical(r$diagnostics$outside.support$reasons$newdata,"missing_mean")
@@ -646,7 +646,7 @@ test_that("lot 3 F4 geometric flag does not certify the genomic approximation", 
     expect_equal(a$genomic.pca$eigenvalues,c(2,.25),tolerance=1e-12)
     X <- lot1_matrix(c(1e-8,-1e-8)); ref <- lot1_matrix(c(0,0))
     before <- serialize(a,NULL)
-    r <- predict(a,X,type="displacement",reference=ref,offset="all")
+    r <- predict(a,X,type="displacement",reference=ref,offset="all", coordinates = "environmental")
     oracle <- 2e-16 + alpha*4e-16
     expect_equal(r$offsets$full,oracle,tolerance=1e-12)
     expect_equal(r$offsets$full,sum((B%*%c(1e-8,-1e-8))^2)/3,tolerance=1e-12)
@@ -667,13 +667,120 @@ test_that("lot 3 offsets agree with the fixed-B historical quadratic calculation
     historic <- genetic.offset(input=matrix(0,5,3),env=matrix(1:10,5,2),
         new.env=ref,pred.env=X,K=1,scale=FALSE)
     a <- lot1_space(B=B,metric="both")
-    r <- predict(a,X,type="displacement",reference=ref,offset="full")
+    r <- predict(a,X,type="displacement",reference=ref,offset="full", coordinates = "environmental")
     expect_equal(r$offsets$full,unname(historic$offset),tolerance=1e-12)
-    expect_equal(historic$distance,rowSums(abs((X-ref)%*%t(B)))/3,tolerance=1e-12)
-    expect_false(isTRUE(all.equal(historic$distance,historic$offset)))
-    expect_false(isTRUE(all.equal(historic$distance,sqrt(historic$offset))))
+    expect_equal(unname(historic$offset),rowMeans(((X-ref)%*%t(B))^2),tolerance=1e-12)
+    expect_identical(names(historic), c("offset","displacement.second.moment","eigenvalues","mean.offset","trace",
+        "proportion","cumulative","rank","spectral.effective.rank","diagnostics","projection"))
     snapshot <- serialize(list(a,X,ref),NULL)
-    expect_identical(predict(unserialize(serialize(a,NULL)),X,type="displacement",reference=ref,offset="all"),
-        predict(a,X,type="displacement",reference=ref,offset="all"))
+    expect_identical(predict(unserialize(serialize(a,NULL)),X,type="displacement",reference=ref,offset="all", coordinates = "environmental"),
+        predict(a,X,type="displacement",reference=ref,offset="all", coordinates = "environmental"))
     expect_identical(serialize(list(a,X,ref),NULL),snapshot)
+})
+
+# Lot 03: default-coordinate contracts, prepared for the next validation lot.
+test_that("genetic coordinates are the documented prediction default", {
+    method <- getS3method("predict", "adaptive.space")
+    expect_identical(eval(formals(method)$coordinates), c("genetic", "environmental"))
+    a <- lot1_space(metric="both")
+    X <- lot1_matrix(c(2,3))
+    implicit <- predict(a,X)
+    expect_identical(implicit$coordinates,"genetic")
+    expect_identical(implicit,predict(a,X,coordinates="genetic"))
+    expect_identical(implicit,method(a,X,coordinates="genetic"))
+    expect_identical(implicit,predict(a,X,coordinates="g"))
+    expect_identical(implicit,predict(a,X,coordinates=NULL))
+    expect_identical(implicit,predict(a,X,coordinates=c("genetic","environmental")))
+    expect_identical(predict(a,X,coordinates="e"),predict(a,X,coordinates="environmental"))
+    expect_identical(predict(a,X,"gea","genetic"),predict(a,X,metric="gea",coordinates="genetic"))
+})
+
+test_that("implicit genetic projection preserves complete results across metrics and supports", {
+    X <- lot1_matrix(c(3,5,4,7)); rownames(X) <- c("left","right")
+    ref <- lot1_matrix(c(1,2))
+    # Full, reduced and zero environmental support; no fitted data are recomputed.
+    for (Sigma in list(diag(c(4,1)),diag(c(4,0)),matrix(0,2,2))) {
+        a <- lot1_space(B=diag(c(6,3)),mu=c(1,-2),covariance=Sigma,metric="both")
+        frozen <- serialize(list(a,X,ref),NULL)
+        for (metric in c("gea","genomic.pca")) {
+            size <- if(metric=="gea") 2L else as.integer(sum(diag(Sigma)>0))
+            selections <- list(NULL)
+            if(size>0L) selections <- c(selections,list(1L))
+            if(size==2L) selections <- c(selections,list(c(2L,1L)))
+            for (axes in selections) for (type in c("scores","displacement")) {
+                reference <- if(type=="displacement") ref else NULL
+                offset <- if(type=="displacement") "all" else "full"
+                implicit <- predict(a,X,metric=metric,type=type,reference=reference,axes=axes,offset=offset)
+                genetic <- predict(a,X,metric=metric,coordinates="genetic",type=type,reference=reference,axes=axes,offset=offset)
+                environmental <- predict(a,X,metric=metric,coordinates="environmental",type=type,reference=reference,axes=axes,offset=offset)
+                # No call-dependent metadata are returned: compare the entire list exactly.
+                expect_identical(implicit,genetic)
+                expect_identical(implicit$coordinates,"genetic")
+                expect_identical(environmental$coordinates,"environmental")
+                count <- if(is.null(axes)) size else length(axes)
+                expect_identical(dim(implicit$scores),c(2L,as.integer(count)))
+                expect_identical(dim(implicit$loadings),c(2L,as.integer(count)))
+                expect_identical(dimnames(implicit$scores),dimnames(environmental$scores))
+                expect_identical(dimnames(implicit$loadings),dimnames(environmental$loadings))
+                expect_identical(names(implicit),names(environmental))
+                # Scores, loadings and the precision certificate depend on coordinates.
+                invariant <- c("metric","axis.system","type","axes","offset",
+                    "environmental.directions","spectrum","reference.info","provenance","offsets")
+                expect_identical(implicit[invariant],environmental[invariant])
+                diagnostics <- c("offsets","support","outside.support","decomposition","decomposition.reason")
+                expect_identical(implicit$diagnostics[diagnostics],environmental$diagnostics[diagnostics])
+                expect_identical(implicit$diagnostics$precision$status,"passed_proposed_budget")
+                expect_identical(implicit$diagnostics$precision$allowed.bound$calibrated,FALSE)
+            }
+        }
+        expect_identical(serialize(list(a,X,ref),NULL),frozen)
+    }
+})
+
+test_that("explicit environmental coordinates keep their analytical unweighted maps", {
+    a <- lot1_space(B=diag(c(6,3)),mu=c(1,-2),covariance=diag(c(4,1)),metric="both")
+    X <- lot1_matrix(c(3,5,4,7))
+    centered <- sweep(X,2,c(1,-2),"-")
+    gea <- predict(a,X,metric="gea",coordinates="environmental")
+    pca <- predict(a,X,coordinates="environmental")
+    expect_identical(unname(gea$scores),unname(centered))
+    expect_identical(unname(gea$loadings),diag(2))
+    expect_identical(unname(pca$scores),unname(centered %*% diag(c(.5,1))))
+    expect_identical(unname(pca$loadings),diag(c(.5,1)))
+    # Null genetic weights separate weighted default scores from environmental axes.
+    zero <- lot1_space(B=matrix(0,3,2),metric="both")
+    for(metric in c("gea","genomic.pca")) {
+        g <- predict(zero,X,metric=metric)
+        e <- predict(zero,X,metric=metric,coordinates="environmental")
+        expect_identical(g,predict(zero,X,metric=metric,coordinates="genetic"))
+        expect_true(all(g$scores==0))
+        expect_true(any(e$scores!=0))
+    }
+})
+
+test_that("default genetic prediction retains formula preparation and paired displacements", {
+    a <- lot1_formula_space()
+    X <- data.frame(temp=exp(c(2,3)),rain=c(2,4),water=c(36,49))
+    ref <- data.frame(temp=exp(c(1,2)),rain=c(1,3),water=c(25,36))
+    for(type in c("scores","displacement")) {
+        reference <- if(type=="displacement") ref else NULL
+        implicit <- predict(a,X,metric="gea",type=type,reference=reference)
+        expect_identical(implicit,predict(a,X,metric="gea",coordinates="genetic",type=type,reference=reference))
+        expect_identical(dim(implicit$scores),c(2L,3L))
+    }
+})
+
+test_that("default coordinate selection keeps relevant negative contracts", {
+    a <- lot1_space(metric="both"); X <- lot1_matrix(c(2,3))
+    expect_error(predict(a,X,coordinates="other"),"arg")
+    expect_error(predict(a,X,coordinates=c("environmental","genetic")),"length 1")
+    expect_error(predict(a,X,coordinates=character()),"length 1")
+    expect_error(predict(a,X,coordinates=1),"character")
+    expect_error(predict(a,X,axes=integer()),"axes")
+    expect_error(predict(a,X,type="displacement"),"reference is required")
+    expect_error(predict(a,X,reference=X),"must be NULL")
+    expect_error(predict(a,X,offset="all"),"offset.*scores")
+    expect_error(predict(a,X,extra=1),"Nonempty")
+    tiny <- lot1_space(B=matrix(1e-150,1))
+    expect_error(predict(tiny,lot1_matrix(1e-200,1),metric="gea"),"range")
 })
